@@ -72,7 +72,7 @@ import {
   MonitorUpdateParams,
   Monitors,
 } from './resources/monitors';
-import { Passage, PassageSearchParams, PassageSearchResponse, Passages } from './resources/passages';
+import { Passage, Passages } from './resources/passages';
 import {
   Subagent,
   SubagentCreateParams,
@@ -105,10 +105,6 @@ import {
   AgentCreateParams,
   AgentDeleteResponse,
   AgentEnvironmentVariable,
-  AgentExportFileParams,
-  AgentExportFileResponse,
-  AgentImportFileParams,
-  AgentImportFileResponse,
   AgentListParams,
   AgentRecompileParams,
   AgentRecompileResponse,
@@ -145,15 +141,6 @@ import {
   XaiModelSettings,
 } from './resources/agents/agents';
 import {
-  Archive,
-  ArchiveCreateParams,
-  ArchiveListParams,
-  ArchiveUpdateParams,
-  Archives,
-  ArchivesArrayPage,
-  VectorDBProvider,
-} from './resources/archives/archives';
-import {
   BlockCreateParams,
   BlockDeleteResponse,
   BlockListParams,
@@ -182,15 +169,6 @@ import {
   CreateConversation,
   UpdateConversation,
 } from './resources/conversations/conversations';
-import {
-  Folder,
-  FolderCreateParams,
-  FolderDeleteResponse,
-  FolderListParams,
-  FolderUpdateParams,
-  Folders,
-  FoldersArrayPage,
-} from './resources/folders/folders';
 import {
   CreateSseMcpServer,
   CreateStdioMcpServer,
@@ -1017,8 +995,6 @@ export class Letta {
   agents: API.Agents = new API.Agents(this);
   tools: API.Tools = new API.Tools(this);
   blocks: API.Blocks = new API.Blocks(this);
-  archives: API.Archives = new API.Archives(this);
-  folders: API.Folders = new API.Folders(this);
   models: API.Models = new API.Models(this);
   mcpServers: API.McpServers = new API.McpServers(this);
   runs: API.Runs = new API.Runs(this);
@@ -1037,8 +1013,6 @@ export class Letta {
 Letta.Agents = Agents;
 Letta.Tools = Tools;
 Letta.Blocks = Blocks;
-Letta.Archives = Archives;
-Letta.Folders = Folders;
 Letta.Models = Models;
 Letta.McpServers = McpServers;
 Letta.Runs = Runs;
@@ -1101,16 +1075,12 @@ export declare namespace Letta {
     type XaiModelSettings as XaiModelSettings,
     type AgentRetrieveResponse as AgentRetrieveResponse,
     type AgentDeleteResponse as AgentDeleteResponse,
-    type AgentExportFileResponse as AgentExportFileResponse,
-    type AgentImportFileResponse as AgentImportFileResponse,
     type AgentRecompileResponse as AgentRecompileResponse,
     type AgentStatesArrayPage as AgentStatesArrayPage,
     type AgentCreateParams as AgentCreateParams,
     type AgentRetrieveParams as AgentRetrieveParams,
     type AgentUpdateParams as AgentUpdateParams,
     type AgentListParams as AgentListParams,
-    type AgentExportFileParams as AgentExportFileParams,
-    type AgentImportFileParams as AgentImportFileParams,
     type AgentRecompileParams as AgentRecompileParams,
   };
 
@@ -1143,26 +1113,6 @@ export declare namespace Letta {
     type BlockCreateParams as BlockCreateParams,
     type BlockUpdateParams as BlockUpdateParams,
     type BlockListParams as BlockListParams,
-  };
-
-  export {
-    Archives as Archives,
-    type Archive as Archive,
-    type VectorDBProvider as VectorDBProvider,
-    type ArchivesArrayPage as ArchivesArrayPage,
-    type ArchiveCreateParams as ArchiveCreateParams,
-    type ArchiveUpdateParams as ArchiveUpdateParams,
-    type ArchiveListParams as ArchiveListParams,
-  };
-
-  export {
-    Folders as Folders,
-    type Folder as Folder,
-    type FolderDeleteResponse as FolderDeleteResponse,
-    type FoldersArrayPage as FoldersArrayPage,
-    type FolderCreateParams as FolderCreateParams,
-    type FolderUpdateParams as FolderUpdateParams,
-    type FolderListParams as FolderListParams,
   };
 
   export {
@@ -1226,12 +1176,7 @@ export declare namespace Letta {
     type MessageSearchParams as MessageSearchParams,
   };
 
-  export {
-    Passages as Passages,
-    type Passage as Passage,
-    type PassageSearchResponse as PassageSearchResponse,
-    type PassageSearchParams as PassageSearchParams,
-  };
+  export { Passages as Passages, type Passage as Passage };
 
   export {
     Goals as Goals,

@@ -1,6 +1,6 @@
 // File generated from our OpenAPI spec by Stainless. See CONTRIBUTING.md for details.
 
-import Letta, { toFile } from '@letta-ai/letta-client';
+import Letta from '@letta-ai/letta-client';
 
 const client = new Letta({
   apiKey: 'My API Key',
@@ -114,69 +114,6 @@ describe('resource agents', () => {
     const dataAndResponse = await responsePromise.withResponse();
     expect(dataAndResponse.data).toBe(response);
     expect(dataAndResponse.response).toBe(rawResponse);
-  });
-
-  // Mock server tests are disabled
-  test.skip('exportFile', async () => {
-    const responsePromise = client.agents.exportFile('agent_id');
-    const rawResponse = await responsePromise.asResponse();
-    expect(rawResponse).toBeInstanceOf(Response);
-    const response = await responsePromise;
-    expect(response).not.toBeInstanceOf(Response);
-    const dataAndResponse = await responsePromise.withResponse();
-    expect(dataAndResponse.data).toBe(response);
-    expect(dataAndResponse.response).toBe(rawResponse);
-  });
-
-  // Mock server tests are disabled
-  test.skip('exportFile: request options and params are passed correctly', async () => {
-    // ensure the request options are being passed correctly by passing an invalid HTTP method in order to cause an error
-    await expect(
-      client.agents.exportFile(
-        'agent_id',
-        {
-          conversation_id: 'conversation_id',
-          max_steps: 0,
-          scrub_messages: true,
-          use_legacy_format: true,
-        },
-        { path: '/_stainless_unknown_path' },
-      ),
-    ).rejects.toThrow(Letta.NotFoundError);
-  });
-
-  // Mock server tests are disabled
-  test.skip('importFile: only required params', async () => {
-    const responsePromise = client.agents.importFile({
-      file: await toFile(Buffer.from('Example data'), 'README.md'),
-    });
-    const rawResponse = await responsePromise.asResponse();
-    expect(rawResponse).toBeInstanceOf(Response);
-    const response = await responsePromise;
-    expect(response).not.toBeInstanceOf(Response);
-    const dataAndResponse = await responsePromise.withResponse();
-    expect(dataAndResponse.data).toBe(response);
-    expect(dataAndResponse.response).toBe(rawResponse);
-  });
-
-  // Mock server tests are disabled
-  test.skip('importFile: required and optional params', async () => {
-    const response = await client.agents.importFile({
-      file: await toFile(Buffer.from('Example data'), 'README.md'),
-      append_copy_suffix: true,
-      embedding: 'embedding',
-      env_vars_json: 'env_vars_json',
-      model: 'model',
-      name: 'name',
-      override_embedding_handle: 'override_embedding_handle',
-      override_existing_tools: true,
-      override_model_handle: 'override_model_handle',
-      override_name: 'override_name',
-      project_id: 'project_id',
-      secrets: 'secrets',
-      strip_messages: true,
-      'x-override-embedding-model': 'x-override-embedding-model',
-    });
   });
 
   // Mock server tests are disabled

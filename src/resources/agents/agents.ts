@@ -3,14 +3,6 @@
 import { APIResource } from '../../core/resource';
 import * as AgentsAPI from './agents';
 import * as ToolsAPI from '../tools';
-import * as ArchivesAPI from './archives';
-import {
-  ArchiveAttachParams,
-  ArchiveAttachResponse,
-  ArchiveDetachParams,
-  ArchiveDetachResponse,
-  Archives,
-} from './archives';
 import * as BlocksAPI from './blocks';
 import {
   Block,
@@ -22,35 +14,6 @@ import {
   BlockUpdateParams,
   Blocks,
 } from './blocks';
-import * as FilesAPI from './files';
-import {
-  FileCloseAllResponse,
-  FileCloseParams,
-  FileCloseResponse,
-  FileListParams,
-  FileListResponse,
-  FileListResponsesNextFilesPage,
-  FileOpenParams,
-  FileOpenResponse,
-  Files,
-} from './files';
-import * as FoldersAPI from './folders';
-import {
-  FolderAttachParams,
-  FolderDetachParams,
-  FolderListParams,
-  FolderListResponse,
-  FolderListResponsesArrayPage,
-  Folders,
-} from './folders';
-import * as IdentitiesAPI from './identities';
-import {
-  Identities,
-  IdentityAttachParams,
-  IdentityAttachResponse,
-  IdentityDetachParams,
-  IdentityDetachResponse,
-} from './identities';
 import * as MessagesAPI from './messages';
 import {
   ApprovalCreate,
@@ -74,7 +37,6 @@ import {
   MessageCancelParams,
   MessageCancelResponse,
   MessageCompactParams,
-  MessageCreateAsyncParams,
   MessageCreateParams,
   MessageCreateParamsNonStreaming,
   MessageCreateParamsStreaming,
@@ -113,8 +75,6 @@ import {
   PassageDeleteResponse,
   PassageListParams,
   PassageListResponse,
-  PassageSearchParams,
-  PassageSearchResponse,
   Passages,
 } from './passages';
 import * as ScheduleAPI from './schedule';
@@ -137,19 +97,15 @@ import {
   ToolExecutionResult,
   ToolListParams,
   ToolRunParams,
-  ToolUpdateApprovalParams,
   Tools,
 } from './tools';
-import * as ResourcesArchivesAPI from '../archives/archives';
 import * as ResourcesBlocksAPI from '../blocks/blocks';
 import * as ModelsAPI from '../models/models';
 import * as RunsAPI from '../runs/runs';
 import { APIPromise } from '../../core/api-promise';
 import { ArrayPage, type ArrayPageParams, PagePromise } from '../../core/pagination';
-import { type Uploadable } from '../../core/uploads';
 import { buildHeaders } from '../../internal/headers';
 import { RequestOptions } from '../../internal/request-options';
-import { multipartFormRequestOptions } from '../../internal/uploads';
 import { path } from '../../internal/utils/path';
 
 export class Agents extends APIResource {
@@ -157,11 +113,7 @@ export class Agents extends APIResource {
   schedule: ScheduleAPI.Schedule = new ScheduleAPI.Schedule(this._client);
   blocks: BlocksAPI.Blocks = new BlocksAPI.Blocks(this._client);
   tools: AgentsToolsAPI.Tools = new AgentsToolsAPI.Tools(this._client);
-  folders: FoldersAPI.Folders = new FoldersAPI.Folders(this._client);
-  files: FilesAPI.Files = new FilesAPI.Files(this._client);
-  archives: ArchivesAPI.Archives = new ArchivesAPI.Archives(this._client);
   passages: PassagesAPI.Passages = new PassagesAPI.Passages(this._client);
-  identities: IdentitiesAPI.Identities = new IdentitiesAPI.Identities(this._client);
 
   /**
    * Create an agent.
@@ -214,44 +166,6 @@ export class Agents extends APIResource {
    */
   delete(agentID: string, options?: RequestOptions): APIPromise<unknown> {
     return this._client.delete(path`/v1/agents/${agentID}`, options);
-  }
-
-  /**
-   * Export the serialized JSON representation of an agent, formatted with
-   * indentation.
-   */
-  exportFile(
-    agentID: string,
-    query: AgentExportFileParams | null | undefined = {},
-    options?: RequestOptions,
-  ): APIPromise<string> {
-    return this._client.get(path`/v1/agents/${agentID}/export`, { query, ...options });
-  }
-
-  /**
-   * Import a serialized agent file and recreate the agent(s) in the system. Returns
-   * the IDs of all imported agents.
-   */
-  importFile(params: AgentImportFileParams, options?: RequestOptions): APIPromise<AgentImportFileResponse> {
-    const { 'x-override-embedding-model': xOverrideEmbeddingModel, ...body } = params;
-    return this._client.post(
-      '/v1/agents/import',
-      multipartFormRequestOptions(
-        {
-          body,
-          ...options,
-          headers: buildHeaders([
-            {
-              ...(xOverrideEmbeddingModel != null ?
-                { 'x-override-embedding-model': xOverrideEmbeddingModel }
-              : undefined),
-            },
-            options?.headers,
-          ]),
-        },
-        this._client,
-      ),
-    );
   }
 
   /**
@@ -811,7 +725,7 @@ export namespace AgentState {
     /**
      * The vector database provider used for this source's passages
      */
-    vector_db_provider?: ResourcesArchivesAPI.VectorDBProvider;
+    vector_db_provider?: 'native' | 'tpuf' | 'pinecone';
   }
 
   /**
@@ -2873,18 +2787,6 @@ export namespace AgentRetrieveResponse {
 }
 
 export type AgentDeleteResponse = unknown;
-
-export type AgentExportFileResponse = string;
-
-/**
- * Response model for imported agents
- */
-export interface AgentImportFileResponse {
-  /**
-   * List of IDs of the imported agents
-   */
-  agent_ids: Array<string>;
-}
 
 export type AgentRecompileResponse = string;
 
@@ -5686,114 +5588,6 @@ export interface AgentListParams extends ArrayPageParams {
   template_id?: string | null;
 }
 
-export interface AgentExportFileParams {
-  /**
-   * Conversation ID to export. If provided, uses messages from this conversation
-   * instead of the agent's global message history.
-   */
-  conversation_id?: string | null;
-
-  /**
-   * @deprecated
-   */
-  max_steps?: number;
-
-  /**
-   * If True, excludes all messages from the export. Useful for sharing agent configs
-   * without conversation history.
-   */
-  scrub_messages?: boolean;
-
-  /**
-   * @deprecated If True, exports using the legacy single-agent 'v1' format with
-   * inline tools/blocks. If False, exports using the new multi-entity 'v2' format,
-   * with separate agents, tools, blocks, files, etc.
-   */
-  use_legacy_format?: boolean;
-}
-
-export interface AgentImportFileParams {
-  /**
-   * Body param
-   */
-  file: Uploadable;
-
-  /**
-   * @deprecated Body param: If set to True, appends "\_copy" to the end of the agent
-   * name.
-   */
-  append_copy_suffix?: boolean;
-
-  /**
-   * Body param: Embedding handle to override with.
-   */
-  embedding?: string | null;
-
-  /**
-   * @deprecated Body param: Environment variables as a JSON string to pass to the
-   * agent for tool execution. Use 'secrets' instead.
-   */
-  env_vars_json?: string | null;
-
-  /**
-   * Body param: Model handle to override the agent's default model. This allows the
-   * imported agent to use a different model while keeping other defaults (e.g.,
-   * context size) from the original configuration.
-   */
-  model?: string | null;
-
-  /**
-   * Body param: If provided, overrides the agent name with this value.
-   */
-  name?: string | null;
-
-  /**
-   * @deprecated Body param: Override import with specific embedding handle. Use
-   * 'embedding' instead.
-   */
-  override_embedding_handle?: string | null;
-
-  /**
-   * Body param: If set to True, existing tools can get their source code overwritten
-   * by the uploaded tool definitions. Note that Letta core tools can never be
-   * updated externally.
-   */
-  override_existing_tools?: boolean;
-
-  /**
-   * @deprecated Body param: Model handle to override the agent's default model. Use
-   * 'model' instead.
-   */
-  override_model_handle?: string | null;
-
-  /**
-   * @deprecated Body param: If provided, overrides the agent name with this value.
-   * Use 'name' instead.
-   */
-  override_name?: string | null;
-
-  /**
-   * @deprecated Body param: The project ID to associate the uploaded agent with.
-   * This is now passed via headers.
-   */
-  project_id?: string | null;
-
-  /**
-   * Body param: Secrets as a JSON string to pass to the agent for tool execution.
-   */
-  secrets?: string | null;
-
-  /**
-   * Body param: If set to True, strips all messages from the agent before importing.
-   */
-  strip_messages?: boolean;
-
-  /**
-   * Header param
-   */
-  'x-override-embedding-model'?: string;
-}
-
 export interface AgentRecompileParams {
   /**
    * If True, do not persist changes; still returns the compiled system prompt.
@@ -5811,11 +5605,7 @@ Agents.Messages = Messages;
 Agents.Schedule = Schedule;
 Agents.Blocks = Blocks;
 Agents.Tools = Tools;
-Agents.Folders = Folders;
-Agents.Files = Files;
-Agents.Archives = Archives;
 Agents.Passages = Passages;
-Agents.Identities = Identities;
 
 export declare namespace Agents {
   export {
@@ -5848,16 +5638,12 @@ export declare namespace Agents {
     type XaiModelSettings as XaiModelSettings,
     type AgentRetrieveResponse as AgentRetrieveResponse,
     type AgentDeleteResponse as AgentDeleteResponse,
-    type AgentExportFileResponse as AgentExportFileResponse,
-    type AgentImportFileResponse as AgentImportFileResponse,
     type AgentRecompileResponse as AgentRecompileResponse,
     type AgentStatesArrayPage as AgentStatesArrayPage,
     type AgentCreateParams as AgentCreateParams,
     type AgentRetrieveParams as AgentRetrieveParams,
     type AgentUpdateParams as AgentUpdateParams,
     type AgentListParams as AgentListParams,
-    type AgentExportFileParams as AgentExportFileParams,
-    type AgentImportFileParams as AgentImportFileParams,
     type AgentRecompileParams as AgentRecompileParams,
   };
 
@@ -5910,7 +5696,6 @@ export declare namespace Agents {
     type MessageListParams as MessageListParams,
     type MessageCancelParams as MessageCancelParams,
     type MessageCompactParams as MessageCompactParams,
-    type MessageCreateAsyncParams as MessageCreateAsyncParams,
     type MessageResetParams as MessageResetParams,
     type MessageStreamParams as MessageStreamParams,
   };
@@ -5946,36 +5731,6 @@ export declare namespace Agents {
     type ToolAttachParams as ToolAttachParams,
     type ToolDetachParams as ToolDetachParams,
     type ToolRunParams as ToolRunParams,
-    type ToolUpdateApprovalParams as ToolUpdateApprovalParams,
-  };
-
-  export {
-    Folders as Folders,
-    type FolderListResponse as FolderListResponse,
-    type FolderListResponsesArrayPage as FolderListResponsesArrayPage,
-    type FolderListParams as FolderListParams,
-    type FolderAttachParams as FolderAttachParams,
-    type FolderDetachParams as FolderDetachParams,
-  };
-
-  export {
-    Files as Files,
-    type FileListResponse as FileListResponse,
-    type FileCloseResponse as FileCloseResponse,
-    type FileCloseAllResponse as FileCloseAllResponse,
-    type FileOpenResponse as FileOpenResponse,
-    type FileListResponsesNextFilesPage as FileListResponsesNextFilesPage,
-    type FileListParams as FileListParams,
-    type FileCloseParams as FileCloseParams,
-    type FileOpenParams as FileOpenParams,
-  };
-
-  export {
-    Archives as Archives,
-    type ArchiveAttachResponse as ArchiveAttachResponse,
-    type ArchiveDetachResponse as ArchiveDetachResponse,
-    type ArchiveAttachParams as ArchiveAttachParams,
-    type ArchiveDetachParams as ArchiveDetachParams,
   };
 
   export {
@@ -5983,18 +5738,8 @@ export declare namespace Agents {
     type PassageCreateResponse as PassageCreateResponse,
     type PassageListResponse as PassageListResponse,
     type PassageDeleteResponse as PassageDeleteResponse,
-    type PassageSearchResponse as PassageSearchResponse,
     type PassageCreateParams as PassageCreateParams,
     type PassageListParams as PassageListParams,
     type PassageDeleteParams as PassageDeleteParams,
-    type PassageSearchParams as PassageSearchParams,
-  };
-
-  export {
-    Identities as Identities,
-    type IdentityAttachResponse as IdentityAttachResponse,
-    type IdentityDetachResponse as IdentityDetachResponse,
-    type IdentityAttachParams as IdentityAttachParams,
-    type IdentityDetachParams as IdentityDetachParams,
   };
 }

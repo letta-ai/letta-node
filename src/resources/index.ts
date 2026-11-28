@@ -40,27 +40,14 @@ export {
   type XaiModelSettings,
   type AgentRetrieveResponse,
   type AgentDeleteResponse,
-  type AgentExportFileResponse,
-  type AgentImportFileResponse,
   type AgentRecompileResponse,
   type AgentCreateParams,
   type AgentRetrieveParams,
   type AgentUpdateParams,
   type AgentListParams,
-  type AgentExportFileParams,
-  type AgentImportFileParams,
   type AgentRecompileParams,
   type AgentStatesArrayPage,
 } from './agents/agents';
-export {
-  Archives,
-  type Archive,
-  type VectorDBProvider,
-  type ArchiveCreateParams,
-  type ArchiveUpdateParams,
-  type ArchiveListParams,
-  type ArchivesArrayPage,
-} from './archives/archives';
 export {
   Blocks,
   type BlockResponse,
@@ -98,15 +85,6 @@ export {
   type EnvironmentListParams,
   type EnvironmentSendMessageParams,
 } from './environments';
-export {
-  Folders,
-  type Folder,
-  type FolderDeleteResponse,
-  type FolderCreateParams,
-  type FolderUpdateParams,
-  type FolderListParams,
-  type FoldersArrayPage,
-} from './folders/folders';
 export {
   Goals,
   type Goal,
@@ -164,7 +142,7 @@ export {
   type MonitorUpdateParams,
   type MonitorListParams,
 } from './monitors';
-export { Passages, type Passage, type PassageSearchResponse, type PassageSearchParams } from './passages';
+export { Passages, type Passage } from './passages';
 export { Runs, type Job, type StopReasonType, type RunListParams } from './runs/runs';
 export {
   Steps,

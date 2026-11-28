@@ -27,9 +27,10 @@ const client = new Letta({
   environment: 'local', // defaults to 'cloud'
 });
 
-const archive = await client.archives.create({ name: 'name' });
+const page = await client.agents.list();
+const agentState = page.items[0];
 
-console.log(archive.id);
+console.log(agentState.id);
 ```
 
 ## Streaming responses
@@ -65,40 +66,10 @@ const client = new Letta({
   environment: 'local', // defaults to 'cloud'
 });
 
-const params: Letta.ArchiveCreateParams = { name: 'name' };
-const archive: Letta.Archive = await client.archives.create(params);
+const [agentState]: [Letta.AgentState] = await client.agents.list();
 ```
 
 Documentation for each method, request param, and response field are available in docstrings and will appear on hover in most modern editors.
-
-## File uploads
-
-Request parameters that correspond to file uploads can be passed in many different forms:
-
-- `File` (or an object with the same structure)
-- a `fetch` `Response` (or an object with the same structure)
-- an `fs.ReadStream`
-- the return value of our `toFile` helper
-
-```ts
-import fs from 'fs';
-import Letta, { toFile } from '@letta-ai/letta-client';
-
-const client = new Letta();
-
-// If you have access to Node `fs` we recommend using `fs.createReadStream()`:
-await client.agents.importFile({ file: fs.createReadStream('/path/to/file') });
-
-// Or if you have the web `File` API you can pass a `File` instance:
-await client.agents.importFile({ file: new File(['my bytes'], 'file') });
-
-// You can also pass a `fetch` `Response`:
-await client.agents.importFile({ file: await fetch('https://somesite/file') });
-
-// Finally, if none of the above are convenient, you can use our `toFile` helper:
-await client.agents.importFile({ file: await toFile(Buffer.from('my bytes'), 'file') });
-await client.agents.importFile({ file: await toFile(new Uint8Array([0, 1, 2]), 'file') });
-```
 
 ## Handling errors
 
@@ -108,7 +79,7 @@ a subclass of `APIError` will be thrown:
 
 <!-- prettier-ignore -->
 ```ts
-const archive = await client.archives.create({ name: 'name' }).catch(async (err) => {
+const page = await client.agents.list().catch(async (err) => {
   if (err instanceof Letta.APIError) {
     console.log(err.status); // 400
     console.log(err.name); // BadRequestError
@@ -148,7 +119,7 @@ const client = new Letta({
 });
 
 // Or, configure per-request:
-await client.archives.create({ name: 'name' }, {
+await client.agents.list({
   maxRetries: 5,
 });
 ```
@@ -165,7 +136,7 @@ const client = new Letta({
 });
 
 // Override per-request:
-await client.archives.create({ name: 'name' }, {
+await client.agents.list({
   timeout: 5 * 1000,
 });
 ```
@@ -219,15 +190,15 @@ Unlike `.asResponse()` this method consumes the body, returning once it is parse
 ```ts
 const client = new Letta();
 
-const response = await client.archives.create({ name: 'name' }).asResponse();
+const response = await client.agents.list().asResponse();
 console.log(response.headers.get('X-My-Header'));
 console.log(response.statusText); // access the underlying Response object
 
-const { data: archive, response: raw } = await client.archives
-  .create({ name: 'name' })
-  .withResponse();
+const { data: page, response: raw } = await client.agents.list().withResponse();
 console.log(raw.headers.get('X-My-Header'));
-console.log(archive.id);
+for await (const agentState of page) {
+  console.log(agentState.id);
+}
 ```
 
 ### Logging
@@ -307,7 +278,7 @@ parameter. This library doesn't validate at runtime that the request matches the
 send will be sent as-is.
 
 ```ts
-client.archives.create({
+client.agents.list({
   // ...
   // @ts-expect-error baz is not yet public
   baz: 'undocumented option',

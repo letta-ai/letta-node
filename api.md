@@ -41,8 +41,6 @@ Types:
 - <code><a href="./src/resources/agents/agents.ts">XaiModelSettings</a></code>
 - <code><a href="./src/resources/agents/agents.ts">AgentRetrieveResponse</a></code>
 - <code><a href="./src/resources/agents/agents.ts">AgentDeleteResponse</a></code>
-- <code><a href="./src/resources/agents/agents.ts">AgentExportFileResponse</a></code>
-- <code><a href="./src/resources/agents/agents.ts">AgentImportFileResponse</a></code>
 - <code><a href="./src/resources/agents/agents.ts">AgentRecompileResponse</a></code>
 
 Methods:
@@ -52,8 +50,6 @@ Methods:
 - <code title="patch /v1/agents/{agent_id}">client.agents.<a href="./src/resources/agents/agents.ts">update</a>(agentID, { ...params }) -> AgentState</code>
 - <code title="get /v1/agents/">client.agents.<a href="./src/resources/agents/agents.ts">list</a>({ ...params }) -> AgentStatesArrayPage</code>
 - <code title="delete /v1/agents/{agent_id}">client.agents.<a href="./src/resources/agents/agents.ts">delete</a>(agentID) -> unknown</code>
-- <code title="get /v1/agents/{agent_id}/export">client.agents.<a href="./src/resources/agents/agents.ts">exportFile</a>(agentID, { ...params }) -> string</code>
-- <code title="post /v1/agents/import">client.agents.<a href="./src/resources/agents/agents.ts">importFile</a>({ ...params }) -> AgentImportFileResponse</code>
 - <code title="post /v1/agents/{agent_id}/recompile">client.agents.<a href="./src/resources/agents/agents.ts">recompile</a>(agentID, { ...params }) -> string</code>
 
 ## Messages
@@ -107,7 +103,6 @@ Methods:
 - <code title="get /v1/agents/{agent_id}/messages">client.agents.messages.<a href="./src/resources/agents/messages.ts">list</a>(agentID, { ...params }) -> MessagesArrayPage</code>
 - <code title="post /v1/agents/{agent_id}/messages/cancel">client.agents.messages.<a href="./src/resources/agents/messages.ts">cancel</a>(agentID, { ...params }) -> MessageCancelResponse</code>
 - <code title="post /v1/agents/{agent_id}/summarize">client.agents.messages.<a href="./src/resources/agents/messages.ts">compact</a>(agentID, { ...params }) -> CompactionResponse</code>
-- <code title="post /v1/agents/{agent_id}/messages/async">client.agents.messages.<a href="./src/resources/agents/messages.ts">createAsync</a>(agentID, { ...params }) -> Run</code>
 - <code title="patch /v1/agents/{agent_id}/reset-messages">client.agents.messages.<a href="./src/resources/agents/messages.ts">reset</a>(agentID, { ...params }) -> AgentState | null</code>
 - <code title="post /v1/agents/{agent_id}/messages/stream">client.agents.messages.<a href="./src/resources/agents/messages.ts">stream</a>(agentID, { ...params }) -> LettaStreamingResponse</code>
 
@@ -155,47 +150,6 @@ Methods:
 - <code title="patch /v1/agents/{agent_id}/tools/attach/{tool_id}">client.agents.tools.<a href="./src/resources/agents/tools.ts">attach</a>(toolID, { ...params }) -> AgentState | null</code>
 - <code title="patch /v1/agents/{agent_id}/tools/detach/{tool_id}">client.agents.tools.<a href="./src/resources/agents/tools.ts">detach</a>(toolID, { ...params }) -> AgentState | null</code>
 - <code title="post /v1/agents/{agent_id}/tools/{tool_name}/run">client.agents.tools.<a href="./src/resources/agents/tools.ts">run</a>(toolName, { ...params }) -> ToolExecutionResult</code>
-- <code title="patch /v1/agents/{agent_id}/tools/approval/{tool_name}">client.agents.tools.<a href="./src/resources/agents/tools.ts">updateApproval</a>(toolName, { ...params }) -> AgentState | null</code>
-
-## Folders
-
-Types:
-
-- <code><a href="./src/resources/agents/folders.ts">FolderListResponse</a></code>
-
-Methods:
-
-- <code title="get /v1/agents/{agent_id}/folders">client.agents.folders.<a href="./src/resources/agents/folders.ts">list</a>(agentID, { ...params }) -> FolderListResponsesArrayPage</code>
-- <code title="patch /v1/agents/{agent_id}/folders/attach/{folder_id}">client.agents.folders.<a href="./src/resources/agents/folders.ts">attach</a>(folderID, { ...params }) -> AgentState | null</code>
-- <code title="patch /v1/agents/{agent_id}/folders/detach/{folder_id}">client.agents.folders.<a href="./src/resources/agents/folders.ts">detach</a>(folderID, { ...params }) -> AgentState | null</code>
-
-## Files
-
-Types:
-
-- <code><a href="./src/resources/agents/files.ts">FileListResponse</a></code>
-- <code><a href="./src/resources/agents/files.ts">FileCloseResponse</a></code>
-- <code><a href="./src/resources/agents/files.ts">FileCloseAllResponse</a></code>
-- <code><a href="./src/resources/agents/files.ts">FileOpenResponse</a></code>
-
-Methods:
-
-- <code title="get /v1/agents/{agent_id}/files">client.agents.files.<a href="./src/resources/agents/files.ts">list</a>(agentID, { ...params }) -> FileListResponsesNextFilesPage</code>
-- <code title="patch /v1/agents/{agent_id}/files/{file_id}/close">client.agents.files.<a href="./src/resources/agents/files.ts">close</a>(fileID, { ...params }) -> unknown</code>
-- <code title="patch /v1/agents/{agent_id}/files/close-all">client.agents.files.<a href="./src/resources/agents/files.ts">closeAll</a>(agentID) -> FileCloseAllResponse</code>
-- <code title="patch /v1/agents/{agent_id}/files/{file_id}/open">client.agents.files.<a href="./src/resources/agents/files.ts">open</a>(fileID, { ...params }) -> FileOpenResponse</code>
-
-## Archives
-
-Types:
-
-- <code><a href="./src/resources/agents/archives.ts">ArchiveAttachResponse</a></code>
-- <code><a href="./src/resources/agents/archives.ts">ArchiveDetachResponse</a></code>
-
-Methods:
-
-- <code title="patch /v1/agents/{agent_id}/archives/attach/{archive_id}">client.agents.archives.<a href="./src/resources/agents/archives.ts">attach</a>(archiveID, { ...params }) -> unknown</code>
-- <code title="patch /v1/agents/{agent_id}/archives/detach/{archive_id}">client.agents.archives.<a href="./src/resources/agents/archives.ts">detach</a>(archiveID, { ...params }) -> unknown</code>
 
 ## Passages
 
@@ -204,26 +158,12 @@ Types:
 - <code><a href="./src/resources/agents/passages.ts">PassageCreateResponse</a></code>
 - <code><a href="./src/resources/agents/passages.ts">PassageListResponse</a></code>
 - <code><a href="./src/resources/agents/passages.ts">PassageDeleteResponse</a></code>
-- <code><a href="./src/resources/agents/passages.ts">PassageSearchResponse</a></code>
 
 Methods:
 
 - <code title="post /v1/agents/{agent_id}/archival-memory">client.agents.passages.<a href="./src/resources/agents/passages.ts">create</a>(agentID, { ...params }) -> PassageCreateResponse</code>
 - <code title="get /v1/agents/{agent_id}/archival-memory">client.agents.passages.<a href="./src/resources/agents/passages.ts">list</a>(agentID, { ...params }) -> PassageListResponse</code>
 - <code title="delete /v1/agents/{agent_id}/archival-memory/{memory_id}">client.agents.passages.<a href="./src/resources/agents/passages.ts">delete</a>(memoryID, { ...params }) -> unknown</code>
-- <code title="get /v1/agents/{agent_id}/archival-memory/search">client.agents.passages.<a href="./src/resources/agents/passages.ts">search</a>(agentID, { ...params }) -> PassageSearchResponse</code>
-
-## Identities
-
-Types:
-
-- <code><a href="./src/resources/agents/identities.ts">IdentityAttachResponse</a></code>
-- <code><a href="./src/resources/agents/identities.ts">IdentityDetachResponse</a></code>
-
-Methods:
-
-- <code title="patch /v1/agents/{agent_id}/identities/attach/{identity_id}">client.agents.identities.<a href="./src/resources/agents/identities.ts">attach</a>(identityID, { ...params }) -> unknown</code>
-- <code title="patch /v1/agents/{agent_id}/identities/detach/{identity_id}">client.agents.identities.<a href="./src/resources/agents/identities.ts">detach</a>(identityID, { ...params }) -> unknown</code>
 
 # Tools
 
@@ -271,73 +211,6 @@ Methods:
 Methods:
 
 - <code title="get /v1/blocks/{block_id}/agents">client.blocks.agents.<a href="./src/resources/blocks/agents.ts">list</a>(blockID, { ...params }) -> AgentStatesArrayPage</code>
-
-# Archives
-
-Types:
-
-- <code><a href="./src/resources/archives/archives.ts">Archive</a></code>
-- <code><a href="./src/resources/archives/archives.ts">VectorDBProvider</a></code>
-
-Methods:
-
-- <code title="post /v1/archives/">client.archives.<a href="./src/resources/archives/archives.ts">create</a>({ ...params }) -> Archive</code>
-- <code title="get /v1/archives/{archive_id}">client.archives.<a href="./src/resources/archives/archives.ts">retrieve</a>(archiveID) -> Archive</code>
-- <code title="patch /v1/archives/{archive_id}">client.archives.<a href="./src/resources/archives/archives.ts">update</a>(archiveID, { ...params }) -> Archive</code>
-- <code title="get /v1/archives/">client.archives.<a href="./src/resources/archives/archives.ts">list</a>({ ...params }) -> ArchivesArrayPage</code>
-- <code title="delete /v1/archives/{archive_id}">client.archives.<a href="./src/resources/archives/archives.ts">delete</a>(archiveID) -> void</code>
-
-## Passages
-
-Types:
-
-- <code><a href="./src/resources/archives/passages.ts">PassageCreateManyResponse</a></code>
-
-Methods:
-
-- <code title="post /v1/archives/{archive_id}/passages">client.archives.passages.<a href="./src/resources/archives/passages.ts">create</a>(archiveID, { ...params }) -> Passage</code>
-- <code title="delete /v1/archives/{archive_id}/passages/{passage_id}">client.archives.passages.<a href="./src/resources/archives/passages.ts">delete</a>(passageID, { ...params }) -> void</code>
-- <code title="post /v1/archives/{archive_id}/passages/batch">client.archives.passages.<a href="./src/resources/archives/passages.ts">createMany</a>(archiveID, { ...params }) -> PassageCreateManyResponse</code>
-
-# Folders
-
-Types:
-
-- <code><a href="./src/resources/folders/folders.ts">Folder</a></code>
-- <code><a href="./src/resources/folders/folders.ts">FolderDeleteResponse</a></code>
-
-Methods:
-
-- <code title="post /v1/folders/">client.folders.<a href="./src/resources/folders/folders.ts">create</a>({ ...params }) -> Folder</code>
-- <code title="get /v1/folders/{folder_id}">client.folders.<a href="./src/resources/folders/folders.ts">retrieve</a>(folderID) -> Folder</code>
-- <code title="patch /v1/folders/{folder_id}">client.folders.<a href="./src/resources/folders/folders.ts">update</a>(folderID, { ...params }) -> Folder</code>
-- <code title="get /v1/folders/">client.folders.<a href="./src/resources/folders/folders.ts">list</a>({ ...params }) -> FoldersArrayPage</code>
-- <code title="delete /v1/folders/{folder_id}">client.folders.<a href="./src/resources/folders/folders.ts">delete</a>(folderID) -> unknown</code>
-
-## Files
-
-Types:
-
-- <code><a href="./src/resources/folders/files.ts">FileRetrieveResponse</a></code>
-- <code><a href="./src/resources/folders/files.ts">FileListResponse</a></code>
-- <code><a href="./src/resources/folders/files.ts">FileUploadResponse</a></code>
-
-Methods:
-
-- <code title="get /v1/folders/{folder_id}/files/{file_id}">client.folders.files.<a href="./src/resources/folders/files.ts">retrieve</a>(fileID, { ...params }) -> FileRetrieveResponse</code>
-- <code title="get /v1/folders/{folder_id}/files">client.folders.files.<a href="./src/resources/folders/files.ts">list</a>(folderID, { ...params }) -> FileListResponsesArrayPage</code>
-- <code title="delete /v1/folders/{folder_id}/{file_id}">client.folders.files.<a href="./src/resources/folders/files.ts">delete</a>(fileID, { ...params }) -> void</code>
-- <code title="post /v1/folders/{folder_id}/upload">client.folders.files.<a href="./src/resources/folders/files.ts">upload</a>(folderID, { ...params }) -> FileUploadResponse</code>
-
-## Agents
-
-Types:
-
-- <code><a href="./src/resources/folders/agents.ts">AgentListResponse</a></code>
-
-Methods:
-
-- <code title="get /v1/folders/{folder_id}/agents">client.folders.agents.<a href="./src/resources/folders/agents.ts">list</a>(folderID, { ...params }) -> AgentListResponse</code>
 
 # Models
 
@@ -444,16 +317,6 @@ Methods:
 
 - <code title="get /v1/runs/{run_id}/steps">client.runs.steps.<a href="./src/resources/runs/steps.ts">list</a>(runID, { ...params }) -> StepsArrayPage</code>
 
-## Trace
-
-Types:
-
-- <code><a href="./src/resources/runs/trace.ts">TraceRetrieveResponse</a></code>
-
-Methods:
-
-- <code title="get /v1/runs/{run_id}/trace">client.runs.trace.<a href="./src/resources/runs/trace.ts">retrieve</a>(runID, { ...params }) -> TraceRetrieveResponse</code>
-
 # Steps
 
 Types:
@@ -529,11 +392,6 @@ Methods:
 Types:
 
 - <code><a href="./src/resources/passages.ts">Passage</a></code>
-- <code><a href="./src/resources/passages.ts">PassageSearchResponse</a></code>
-
-Methods:
-
-- <code title="post /v1/passages/search">client.passages.<a href="./src/resources/passages.ts">search</a>({ ...params }) -> PassageSearchResponse</code>
 
 # Goals
 
