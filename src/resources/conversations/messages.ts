@@ -183,8 +183,9 @@ export namespace CompactionRequest {
     prompt_acknowledgement?: boolean;
 
     /**
-     * The percentage of the context window to keep post-summarization (only used in
-     * sliding window modes).
+     * The initial fraction of messages to summarize (only used in sliding window
+     * modes). Higher values summarize more aggressively; the fraction can increase in
+     * 10% steps to fit the token budget.
      */
     sliding_window_percentage?: number;
   }
@@ -1082,8 +1083,9 @@ export namespace MessageCompactParams {
     prompt_acknowledgement?: boolean;
 
     /**
-     * The percentage of the context window to keep post-summarization (only used in
-     * sliding window modes).
+     * The initial fraction of messages to summarize (only used in sliding window
+     * modes). Higher values summarize more aggressively; the fraction can increase in
+     * 10% steps to fit the token budget.
      */
     sliding_window_percentage?: number;
   }
