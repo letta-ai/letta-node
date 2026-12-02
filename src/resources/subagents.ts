@@ -69,7 +69,7 @@ export interface Subagent {
 
   sandbox_size: string | null;
 
-  status: 'running' | 'idle' | 'completed' | 'failed' | 'stopped';
+  status: 'starting' | 'running' | 'idle' | 'completed' | 'failed' | 'stopped' | 'timed_out';
 
   subagent_id: string;
 
@@ -111,7 +111,7 @@ export interface SubagentCreateParams {
 
   sandbox_size?: string | null;
 
-  status?: 'running' | 'idle' | 'completed' | 'failed' | 'stopped';
+  status?: 'starting' | 'running' | 'idle' | 'completed' | 'failed' | 'stopped' | 'timed_out';
 
   subagent_type?: string | null;
 
@@ -133,7 +133,7 @@ export interface SubagentUpdateParams {
 
   run_start?: true;
 
-  status?: 'running' | 'idle' | 'completed' | 'failed' | 'stopped';
+  status?: 'starting' | 'running' | 'idle' | 'completed' | 'failed' | 'stopped' | 'timed_out';
 
   worker_session_id?: string | null;
 }
@@ -149,7 +149,7 @@ export interface SubagentListParams {
 
   parent_conversation_id?: string;
 
-  status?: 'running' | 'idle' | 'completed' | 'failed' | 'stopped';
+  status?: 'starting' | 'running' | 'idle' | 'completed' | 'failed' | 'stopped' | 'timed_out';
 }
 
 export declare namespace Subagents {
