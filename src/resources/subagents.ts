@@ -65,6 +65,8 @@ export interface Subagent {
 
   repositories: Array<string> | null;
 
+  run_id: string | null;
+
   sandbox_size: string | null;
 
   status: 'running' | 'idle' | 'completed' | 'failed' | 'stopped';
@@ -122,6 +124,14 @@ export interface SubagentUpdateParams {
   archived?: boolean;
 
   conversation_id?: string | null;
+
+  expected_run_id?: string | null;
+
+  report?: string;
+
+  run_id?: string;
+
+  run_start?: true;
 
   status?: 'running' | 'idle' | 'completed' | 'failed' | 'stopped';
 
