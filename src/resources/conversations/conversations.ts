@@ -3220,6 +3220,11 @@ export interface ConversationForkParams {
    */
   summary?: string | null;
 
+  /**
+   * Body param
+   */
+  tags?: Array<string>;
+
   [k: string]: unknown;
 }
 

@@ -173,6 +173,7 @@ describe('resource conversations', () => {
           is_subagent: true,
           name: 'name',
           summary: 'summary',
+          tags: ['string'],
         },
         { path: '/_stainless_unknown_path' },
       ),

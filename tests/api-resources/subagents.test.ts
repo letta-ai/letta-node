@@ -35,6 +35,7 @@ describe('resource subagents', () => {
       computer: 'x',
       conversation_id: 'x',
       fork_context: true,
+      launch_tool: 'agent',
       mcp_config: { foo: 'bar' },
       model_config: { foo: 'bar' },
       parent_agent_id: 'x',

@@ -53,6 +53,8 @@ export interface Subagent {
 
   harness: string;
 
+  launch_tool: 'agent' | 'dispatch' | null;
+
   mcp_config: { [key: string]: unknown } | null;
 
   model_config: { [key: string]: unknown } | null;
@@ -98,6 +100,8 @@ export interface SubagentCreateParams {
   conversation_id?: string | null;
 
   fork_context?: boolean;
+
+  launch_tool?: 'agent' | 'dispatch' | null;
 
   mcp_config?: { [key: string]: unknown } | null;
 
