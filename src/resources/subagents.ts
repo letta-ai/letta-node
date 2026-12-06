@@ -49,6 +49,10 @@ export interface Subagent {
 
   description: string;
 
+  error_code: string | null;
+
+  error_message: string | null;
+
   fork_context: boolean;
 
   harness: string;
@@ -128,6 +132,10 @@ export interface SubagentUpdateParams {
   archived?: boolean;
 
   conversation_id?: string | null;
+
+  error_code?: string | null;
+
+  error_message?: string | null;
 
   expected_run_id?: string | null;
 
