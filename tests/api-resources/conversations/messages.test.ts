@@ -77,6 +77,7 @@ describe('resource messages', () => {
           agent_id: 'agent_id',
           compaction_settings: {
             clip_chars: 0,
+            keep_recent_tokens: 1,
             mode: 'all',
             model: 'model',
             model_settings: {

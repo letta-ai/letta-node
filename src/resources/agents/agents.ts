@@ -741,10 +741,17 @@ export namespace AgentState {
      */
     clip_chars?: number | null;
 
+    keep_recent_tokens?: number;
+
     /**
      * The type of summarization technique use.
      */
-    mode?: 'all' | 'sliding_window' | 'self_compact_all' | 'self_compact_sliding_window';
+    mode?:
+      | 'all'
+      | 'sliding_window'
+      | 'self_compact_all'
+      | 'self_compact_sliding_window'
+      | 'self_compact_sliding_window_fixed_tail';
 
     /**
      * Model handle to use for sliding_window/all summarization (format:
@@ -3103,10 +3110,17 @@ export namespace AgentCreateParams {
      */
     clip_chars?: number | null;
 
+    keep_recent_tokens?: number;
+
     /**
      * The type of summarization technique use.
      */
-    mode?: 'all' | 'sliding_window' | 'self_compact_all' | 'self_compact_sliding_window';
+    mode?:
+      | 'all'
+      | 'sliding_window'
+      | 'self_compact_all'
+      | 'self_compact_sliding_window'
+      | 'self_compact_sliding_window_fixed_tail';
 
     /**
      * Model handle to use for sliding_window/all summarization (format:
@@ -4441,10 +4455,17 @@ export namespace AgentUpdateParams {
      */
     clip_chars?: number | null;
 
+    keep_recent_tokens?: number;
+
     /**
      * The type of summarization technique use.
      */
-    mode?: 'all' | 'sliding_window' | 'self_compact_all' | 'self_compact_sliding_window';
+    mode?:
+      | 'all'
+      | 'sliding_window'
+      | 'self_compact_all'
+      | 'self_compact_sliding_window'
+      | 'self_compact_sliding_window_fixed_tail';
 
     /**
      * Model handle to use for sliding_window/all summarization (format:

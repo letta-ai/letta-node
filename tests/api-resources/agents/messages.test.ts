@@ -102,6 +102,7 @@ describe('resource messages', () => {
         {
           compaction_settings: {
             clip_chars: 0,
+            keep_recent_tokens: 1,
             mode: 'all',
             model: 'model',
             model_settings: {
