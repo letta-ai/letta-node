@@ -42,6 +42,7 @@ describe('resource environments', () => {
           connectionName: 'x',
           deviceId: 'deviceId',
           includeMemberPrivate: 'includeMemberPrivate',
+          includeOffline: 'includeOffline',
           instanceId: 'instanceId',
           limit: 'limit',
           onlineOnly: 'onlineOnly',

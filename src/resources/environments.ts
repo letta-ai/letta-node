@@ -14,7 +14,7 @@ export class Environments extends APIResource {
   }
 
   /**
-   * List all active environment connections for the organization
+   * List online and paused computers for the organization
    */
   list(
     query: EnvironmentListParams | null | undefined = {},
@@ -67,6 +67,8 @@ export interface EnvironmentRetrieveResponse {
   listenerInstanceId?: string;
 
   metadata?: EnvironmentRetrieveResponse.Metadata;
+
+  status?: 'online' | 'paused' | 'offline';
 
   userId?: string;
 }
@@ -165,6 +167,8 @@ export namespace EnvironmentListResponse {
 
     metadata?: Connection.Metadata;
 
+    status?: 'online' | 'paused' | 'offline';
+
     userId?: string;
   }
 
@@ -247,6 +251,11 @@ export interface EnvironmentListParams {
    * visibility only.
    */
   includeMemberPrivate?: string;
+
+  /**
+   * Include eligible offline computers. Ignored when onlineOnly is true.
+   */
+  includeOffline?: string;
 
   /**
    * Filter by the stable listener instance identifier.
