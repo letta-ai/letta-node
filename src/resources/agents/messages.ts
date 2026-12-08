@@ -17,11 +17,9 @@ export class Messages extends APIResource {
    * Process a user message and return the agent's response. This endpoint accepts a
    * message from a user and processes it through the agent.
    *
-   * **Note:** Sending multiple concurrent requests to the same agent can lead to
-   * undefined behavior. Each agent processes messages sequentially, and concurrent
-   * requests may interleave in unexpected ways. Wait for each request to complete
-   * before sending the next one. Use separate agents or conversations for parallel
-   * processing.
+   * Requests execute under the same agent-scoped lock as
+   * `POST /v1/conversations/default/messages`. Concurrent requests for the same
+   * agent are rejected with HTTP 409 while the active run owns the lock.
    *
    * The response format is controlled by the `streaming` field in the request body:
    *
@@ -102,24 +100,6 @@ export class Messages extends APIResource {
   }
 
   /**
-   * Asynchronously process a user message and return a run object. The actual
-   * processing happens in the background, and the status can be checked using the
-   * run ID.
-   *
-   * This is "asynchronous" in the sense that it's a background run and explicitly
-   * must be fetched by the run ID.
-   *
-   * **Note:** Sending multiple concurrent requests to the same agent can lead to
-   * undefined behavior. Each agent processes messages sequentially, and concurrent
-   * requests may interleave in unexpected ways. Wait for each request to complete
-   * before sending the next one. Use separate agents or conversations for parallel
-   * processing.
-   */
-  createAsync(agentID: string, body: MessageCreateAsyncParams, options?: RequestOptions): APIPromise<Run> {
-    return this._client.post(path`/v1/agents/${agentID}/messages/async`, { body, ...options });
-  }
-
-  /**
    * Resets the messages for an agent
    */
   reset(
@@ -136,11 +116,8 @@ export class Messages extends APIResource {
    * Deprecated: Use the `POST /{agent_id}/messages` endpoint with `streaming=true`
    * in the request body instead.
    *
-   * **Note:** Sending multiple concurrent requests to the same agent can lead to
-   * undefined behavior. Each agent processes messages sequentially, and concurrent
-   * requests may interleave in unexpected ways. Wait for each request to complete
-   * before sending the next one. Use separate agents or conversations for parallel
-   * processing.
+   * Requests execute under the same agent-scoped lock as
+   * `POST /v1/conversations/default/messages`.
    *
    * This endpoint accepts a message from a user and processes it through the agent.
    * It will stream the steps of the response always, and stream the tokens if
@@ -2289,9 +2266,10 @@ export interface UpdateUserMessage {
  *
  * Args: id (str): The ID of the message date (datetime): The date the message was
  * created in ISO format name (Optional[str]): The name of the sender of the
- * message content (Union[str, List[LettaUserMessageContentUnion]]): The message
- * content sent by the user (can be a string or an array of multi-modal content
- * parts)
+ * message created_by_id (Optional[str]): The authenticated user id that created
+ * the message content (Union[str, List[LettaUserMessageContentUnion]]): The
+ * message content sent by the user (can be a string or an array of multi-modal
+ * content parts)
  */
 export interface UserMessage {
   id: string;
@@ -2303,6 +2281,8 @@ export interface UserMessage {
   content: Array<LettaUserMessageContentUnion> | string;
 
   date: string;
+
+  created_by_id?: string | null;
 
   is_err?: boolean | null;
 
@@ -2682,10 +2662,17 @@ export namespace MessageCompactParams {
      */
     clip_chars?: number | null;
 
+    keep_recent_tokens?: number;
+
     /**
      * The type of summarization technique use.
      */
-    mode?: 'all' | 'sliding_window' | 'self_compact_all' | 'self_compact_sliding_window';
+    mode?:
+      | 'all'
+      | 'sliding_window'
+      | 'self_compact_all'
+      | 'self_compact_sliding_window'
+      | 'self_compact_sliding_window_fixed_tail';
 
     /**
      * Model handle to use for sliding_window/all summarization (format:
@@ -2700,12 +2687,14 @@ export namespace MessageCompactParams {
       | AgentsAPI.OpenAIModelSettings
       | CompactionSettings.SgLangModelSettings
       | AgentsAPI.AnthropicModelSettings
+      | CompactionSettings.MiniMaxModelSettings
       | AgentsAPI.GoogleAIModelSettings
       | AgentsAPI.GoogleVertexModelSettings
       | AgentsAPI.AzureModelSettings
       | AgentsAPI.XaiModelSettings
       | CompactionSettings.MoonshotModelSettings
       | CompactionSettings.ZaiModelSettings
+      | CompactionSettings.ZaiCodingModelSettings
       | CompactionSettings.MoonshotCodingModelSettings
       | AgentsAPI.GroqModelSettings
       | AgentsAPI.DeepseekModelSettings
@@ -2728,8 +2717,9 @@ export namespace MessageCompactParams {
     prompt_acknowledgement?: boolean;
 
     /**
-     * The percentage of the context window to keep post-summarization (only used in
-     * sliding window modes).
+     * The initial fraction of messages to summarize (only used in sliding window
+     * modes). Higher values summarize more aggressively; the fraction can increase in
+     * 10% steps to fit the token budget.
      */
     sliding_window_percentage?: number;
   }
@@ -2792,9 +2782,84 @@ export namespace MessageCompactParams {
        */
       export interface Reasoning {
         /**
-         * The reasoning effort to use when generating text reasoning models
+         * The reasoning effort to use when generating text reasoning models. Supported
+         * values depend on the model and provider.
          */
-        reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
+        reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+      }
+    }
+
+    /**
+     * MiniMax model configuration (Anthropic-compatible).
+     */
+    export interface MiniMaxModelSettings {
+      /**
+       * Effort level for supported Anthropic models (controls token spending). 'xhigh'
+       * and 'max' are available on Opus 4.6+. Not setting this gives similar performance
+       * to 'high'.
+       */
+      effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null;
+
+      /**
+       * The maximum number of tokens the model can generate.
+       */
+      max_output_tokens?: number;
+
+      /**
+       * Whether to enable parallel tool calling.
+       */
+      parallel_tool_calls?: boolean;
+
+      /**
+       * The type of the provider.
+       */
+      provider_type?: 'minimax';
+
+      /**
+       * The response format for the model.
+       */
+      response_format?:
+        | AgentsAPI.TextResponseFormat
+        | AgentsAPI.JsonSchemaResponseFormat
+        | AgentsAPI.JsonObjectResponseFormat
+        | null;
+
+      /**
+       * Enable strict mode for tool calling. When true, tool outputs are guaranteed to
+       * match JSON schemas.
+       */
+      strict?: boolean;
+
+      /**
+       * The temperature of the model.
+       */
+      temperature?: number;
+
+      /**
+       * The thinking configuration for the model.
+       */
+      thinking?: MiniMaxModelSettings.Thinking;
+
+      /**
+       * Soft control for how verbose model output should be, used for GPT-5 models.
+       */
+      verbosity?: 'low' | 'medium' | 'high' | null;
+    }
+
+    export namespace MiniMaxModelSettings {
+      /**
+       * The thinking configuration for the model.
+       */
+      export interface Thinking {
+        /**
+         * The maximum number of tokens the model can use for extended thinking.
+         */
+        budget_tokens?: number;
+
+        /**
+         * The type of thinking to use.
+         */
+        type?: 'enabled' | 'disabled';
       }
     }
 
@@ -2858,6 +2923,11 @@ export namespace MessageCompactParams {
       provider_type?: 'zai';
 
       /**
+       * The reasoning effort for Z.ai models that support explicit effort control.
+       */
+      reasoning_effort?: 'low' | 'high' | 'max' | null;
+
+      /**
        * The response format for the model.
        */
       response_format?:
@@ -2878,6 +2948,67 @@ export namespace MessageCompactParams {
     }
 
     export namespace ZaiModelSettings {
+      /**
+       * The thinking configuration for GLM-4.5+ models.
+       */
+      export interface Thinking {
+        /**
+         * If False, preserved thinking is used (recommended for agents).
+         */
+        clear_thinking?: boolean;
+
+        /**
+         * Whether thinking is enabled or disabled.
+         */
+        type?: 'enabled' | 'disabled';
+      }
+    }
+
+    /**
+     * Z.ai coding model configuration (OpenAI-compatible, zai_coding provider).
+     */
+    export interface ZaiCodingModelSettings {
+      /**
+       * The maximum number of tokens the model can generate.
+       */
+      max_output_tokens?: number;
+
+      /**
+       * Whether to enable parallel tool calling.
+       */
+      parallel_tool_calls?: boolean;
+
+      /**
+       * The type of the provider.
+       */
+      provider_type?: 'zai_coding';
+
+      /**
+       * The reasoning effort for Z.ai models that support explicit effort control.
+       */
+      reasoning_effort?: 'low' | 'high' | 'max' | null;
+
+      /**
+       * The response format for the model.
+       */
+      response_format?:
+        | AgentsAPI.TextResponseFormat
+        | AgentsAPI.JsonSchemaResponseFormat
+        | AgentsAPI.JsonObjectResponseFormat
+        | null;
+
+      /**
+       * The temperature of the model.
+       */
+      temperature?: number;
+
+      /**
+       * The thinking configuration for GLM-4.5+ models.
+       */
+      thinking?: ZaiCodingModelSettings.Thinking;
+    }
+
+    export namespace ZaiCodingModelSettings {
       /**
        * The thinking configuration for GLM-4.5+ models.
        */
@@ -3013,6 +3144,11 @@ export namespace MessageCompactParams {
       provider_type?: 'openrouter';
 
       /**
+       * The reasoning configuration for the model.
+       */
+      reasoning?: OpenRouterModelSettings.Reasoning | null;
+
+      /**
        * The response format for the model.
        */
       response_format?:
@@ -3025,6 +3161,19 @@ export namespace MessageCompactParams {
        * The temperature of the model.
        */
       temperature?: number;
+    }
+
+    export namespace OpenRouterModelSettings {
+      /**
+       * The reasoning configuration for the model.
+       */
+      export interface Reasoning {
+        /**
+         * The reasoning effort to use when generating text reasoning models. Supported
+         * values depend on the model and provider.
+         */
+        reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+      }
     }
 
     /**
@@ -3055,6 +3204,11 @@ export namespace MessageCompactParams {
        * The temperature of the model.
        */
       temperature?: number;
+
+      /**
+       * Soft control for how verbose model output should be, used for GPT-5 models.
+       */
+      verbosity?: 'low' | 'medium' | 'high' | null;
     }
 
     export namespace ChatGptoAuthModelSettings {
@@ -3063,255 +3217,12 @@ export namespace MessageCompactParams {
        */
       export interface Reasoning {
         /**
-         * The reasoning effort level for GPT-5.x and o-series models.
+         * The reasoning effort level for GPT-5.x and o-series models. 'max' is supported
+         * only by GPT-5.6 models.
          */
-        reasoning_effort?: 'none' | 'low' | 'medium' | 'high' | 'xhigh';
+        reasoning_effort?: 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
       }
     }
-  }
-}
-
-export interface MessageCreateAsyncParams {
-  /**
-   * @deprecated The name of the message argument in the designated message tool.
-   * Still supported for legacy agent types, but deprecated for letta_v1_agent
-   * onward.
-   */
-  assistant_message_tool_kwarg?: string;
-
-  /**
-   * @deprecated The name of the designated message tool. Still supported for legacy
-   * agent types, but deprecated for letta_v1_agent onward.
-   */
-  assistant_message_tool_name?: string;
-
-  /**
-   * Optional callback URL to POST to when the job completes
-   */
-  callback_url?: string | null;
-
-  /**
-   * Client-side skills available in the environment. These are rendered in the
-   * system prompt's available skills section alongside agent-scoped skills from
-   * MemFS.
-   */
-  client_skills?: Array<MessageCreateAsyncParams.ClientSkill> | null;
-
-  /**
-   * Client-side tools that the agent can call. When the agent calls a client-side
-   * tool, execution pauses and returns control to the client to execute the tool and
-   * provide the result via a ToolReturn.
-   */
-  client_tools?: Array<MessageCreateAsyncParams.ClientTool> | null;
-
-  /**
-   * @deprecated If set to True, enables reasoning before responses or tool calls
-   * from the agent.
-   */
-  enable_thinking?: string;
-
-  /**
-   * If True, compaction events emit structured `SummaryMessage` and `EventMessage`
-   * types. If False (default), compaction messages are not included in the response.
-   */
-  include_compaction_messages?: boolean;
-
-  /**
-   * Only return specified message types in the response. If `None` (default) returns
-   * all messages.
-   */
-  include_return_message_types?: Array<MessageType> | null;
-
-  /**
-   * Syntactic sugar for a single user message. Equivalent to messages=[{'role':
-   * 'user', 'content': input}].
-   */
-  input?:
-    | string
-    | Array<
-        | TextContent
-        | ImageContent
-        | ToolCallContent
-        | ToolReturnContent
-        | ReasoningContent
-        | RedactedReasoningContent
-        | OmittedReasoningContent
-        | MessageCreateAsyncParams.SummarizedReasoningContent
-      >
-    | null;
-
-  /**
-   * Maximum number of steps the agent should take to process the request.
-   */
-  max_steps?: number;
-
-  /**
-   * The messages to be sent to the agent.
-   */
-  messages?: Array<
-    AgentsAPI.MessageCreate | ApprovalCreate | MessageCreateAsyncParams.ToolReturnCreate
-  > | null;
-
-  /**
-   * Model handle to use for this request instead of the agent's default model. This
-   * allows sending a message to a different model without changing the agent's
-   * configuration.
-   */
-  override_model?: string | null;
-
-  /**
-   * Optional per-request system prompt override. When set, this is passed directly
-   * to the underlying LLM request and bypasses the persisted/compiled system message
-   * for that request.
-   */
-  override_system?: string | null;
-
-  /**
-   * If True, returns log probabilities of the output tokens in the response. Useful
-   * for RL training. Only supported for OpenAI-compatible providers (including
-   * SGLang).
-   */
-  return_logprobs?: boolean;
-
-  /**
-   * If True, returns token IDs and logprobs for ALL LLM generations in the agent
-   * step, not just the last one. Uses SGLang native /generate endpoint. Returns
-   * 'turns' field with TurnTokenData for each assistant/tool turn. Required for
-   * proper multi-turn RL training with loss masking.
-   */
-  return_token_ids?: boolean;
-
-  /**
-   * Number of most likely tokens to return at each position (0-20). Requires
-   * return_logprobs=True.
-   */
-  top_logprobs?: number | null;
-
-  /**
-   * @deprecated Whether the server should parse specific tool call arguments
-   * (default `send_message`) as `AssistantMessage` objects. Still supported for
-   * legacy agent types, but deprecated for letta_v1_agent onward.
-   */
-  use_assistant_message?: boolean;
-}
-
-export namespace MessageCreateAsyncParams {
-  /**
-   * Schema for a client-side skill passed in the request.
-   *
-   * Client-side skills represent environment-provided capabilities (e.g.
-   * project-scoped skills) that are not stored in the agent's MemFS but should
-   * appear in the system prompt's available skills section.
-   */
-  export interface ClientSkill {
-    /**
-     * Description of what the skill does
-     */
-    description: string;
-
-    /**
-     * Path or location hint for the skill (e.g. skills/my-skill/SKILL.md)
-     */
-    location: string;
-
-    /**
-     * The name of the skill
-     */
-    name: string;
-  }
-
-  /**
-   * Schema for a client-side tool passed in the request.
-   *
-   * Client-side tools are executed by the client, not the server. When the agent
-   * calls a client-side tool, execution pauses and returns control to the client to
-   * execute the tool and provide the result.
-   */
-  export interface ClientTool {
-    /**
-     * The name of the tool function
-     */
-    name: string;
-
-    /**
-     * Description of what the tool does
-     */
-    description?: string | null;
-
-    /**
-     * JSON Schema for the function parameters
-     */
-    parameters?: { [key: string]: unknown } | null;
-  }
-
-  /**
-   * The style of reasoning content returned by the OpenAI Responses API
-   */
-  export interface SummarizedReasoningContent {
-    /**
-     * The unique identifier for this reasoning step.
-     */
-    id: string;
-
-    /**
-     * Summaries of the reasoning content.
-     */
-    summary: Array<SummarizedReasoningContent.Summary>;
-
-    /**
-     * The encrypted reasoning content.
-     */
-    encrypted_content?: string;
-
-    /**
-     * Indicates this is a summarized reasoning step.
-     */
-    type?: 'summarized_reasoning';
-  }
-
-  export namespace SummarizedReasoningContent {
-    export interface Summary {
-      /**
-       * The index of the summary part.
-       */
-      index: number;
-
-      /**
-       * The text of the summary part.
-       */
-      text: string;
-    }
-  }
-
-  /**
-   * Submit tool return(s) from client-side tool execution.
-   *
-   * This is the preferred way to send tool results back to the agent after
-   * client-side tool execution. It is equivalent to sending an ApprovalCreate with
-   * tool return approvals, but provides a cleaner API for the common case.
-   */
-  export interface ToolReturnCreate {
-    /**
-     * List of tool returns from client-side execution
-     */
-    tool_returns: Array<MessagesAPI.ToolReturn>;
-
-    /**
-     * The multi-agent group that the message was sent in
-     */
-    group_id?: string | null;
-
-    /**
-     * The offline threading id (OTID). Set by the client to deduplicate requests. Used
-     * for idempotency in background streaming mode — each message in a request must
-     * have a unique OTID. Retries of the same request should reuse the same OTIDs.
-     */
-    otid?: string | null;
-
-    /**
-     * The message type to be created.
-     */
-    type?: 'tool_return';
   }
 }
 
@@ -3632,7 +3543,6 @@ export declare namespace Messages {
     type MessageListParams as MessageListParams,
     type MessageCancelParams as MessageCancelParams,
     type MessageCompactParams as MessageCompactParams,
-    type MessageCreateAsyncParams as MessageCreateAsyncParams,
     type MessageResetParams as MessageResetParams,
     type MessageStreamParams as MessageStreamParams,
   };

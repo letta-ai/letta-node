@@ -3,14 +3,6 @@
 import { APIResource } from '../../core/resource';
 import * as AgentsAPI from './agents';
 import * as ToolsAPI from '../tools';
-import * as ArchivesAPI from './archives';
-import {
-  ArchiveAttachParams,
-  ArchiveAttachResponse,
-  ArchiveDetachParams,
-  ArchiveDetachResponse,
-  Archives,
-} from './archives';
 import * as BlocksAPI from './blocks';
 import {
   Block,
@@ -22,35 +14,6 @@ import {
   BlockUpdateParams,
   Blocks,
 } from './blocks';
-import * as FilesAPI from './files';
-import {
-  FileCloseAllResponse,
-  FileCloseParams,
-  FileCloseResponse,
-  FileListParams,
-  FileListResponse,
-  FileListResponsesNextFilesPage,
-  FileOpenParams,
-  FileOpenResponse,
-  Files,
-} from './files';
-import * as FoldersAPI from './folders';
-import {
-  FolderAttachParams,
-  FolderDetachParams,
-  FolderListParams,
-  FolderListResponse,
-  FolderListResponsesArrayPage,
-  Folders,
-} from './folders';
-import * as IdentitiesAPI from './identities';
-import {
-  Identities,
-  IdentityAttachParams,
-  IdentityAttachResponse,
-  IdentityDetachParams,
-  IdentityDetachResponse,
-} from './identities';
 import * as MessagesAPI from './messages';
 import {
   ApprovalCreate,
@@ -74,7 +37,6 @@ import {
   MessageCancelParams,
   MessageCancelResponse,
   MessageCompactParams,
-  MessageCreateAsyncParams,
   MessageCreateParams,
   MessageCreateParamsNonStreaming,
   MessageCreateParamsStreaming,
@@ -113,8 +75,6 @@ import {
   PassageDeleteResponse,
   PassageListParams,
   PassageListResponse,
-  PassageSearchParams,
-  PassageSearchResponse,
   Passages,
 } from './passages';
 import * as ScheduleAPI from './schedule';
@@ -137,19 +97,15 @@ import {
   ToolExecutionResult,
   ToolListParams,
   ToolRunParams,
-  ToolUpdateApprovalParams,
   Tools,
 } from './tools';
-import * as ResourcesArchivesAPI from '../archives/archives';
 import * as ResourcesBlocksAPI from '../blocks/blocks';
 import * as ModelsAPI from '../models/models';
 import * as RunsAPI from '../runs/runs';
 import { APIPromise } from '../../core/api-promise';
 import { ArrayPage, type ArrayPageParams, PagePromise } from '../../core/pagination';
-import { type Uploadable } from '../../core/uploads';
 import { buildHeaders } from '../../internal/headers';
 import { RequestOptions } from '../../internal/request-options';
-import { multipartFormRequestOptions } from '../../internal/uploads';
 import { path } from '../../internal/utils/path';
 
 export class Agents extends APIResource {
@@ -157,11 +113,7 @@ export class Agents extends APIResource {
   schedule: ScheduleAPI.Schedule = new ScheduleAPI.Schedule(this._client);
   blocks: BlocksAPI.Blocks = new BlocksAPI.Blocks(this._client);
   tools: AgentsToolsAPI.Tools = new AgentsToolsAPI.Tools(this._client);
-  folders: FoldersAPI.Folders = new FoldersAPI.Folders(this._client);
-  files: FilesAPI.Files = new FilesAPI.Files(this._client);
-  archives: ArchivesAPI.Archives = new ArchivesAPI.Archives(this._client);
   passages: PassagesAPI.Passages = new PassagesAPI.Passages(this._client);
-  identities: IdentitiesAPI.Identities = new IdentitiesAPI.Identities(this._client);
 
   /**
    * Create an agent.
@@ -171,14 +123,25 @@ export class Agents extends APIResource {
   }
 
   /**
-   * Get the state of the agent.
+   * Get an agent by its ID. Pass include=agent.variables to include visible
+   * non-secret variables. Secret fields are never included, including when requested
+   * via include or include_relationships. Use the agent vault to manage keys or the
+   * dedicated secrets endpoint to retrieve values.
    */
   retrieve(
     agentID: string,
-    query: AgentRetrieveParams | null | undefined = {},
+    params: AgentRetrieveParams | null | undefined = {},
     options?: RequestOptions,
-  ): APIPromise<AgentState> {
-    return this._client.get(path`/v1/agents/${agentID}`, { query, ...options });
+  ): APIPromise<AgentRetrieveResponse> {
+    const { 'if-none-match': ifNoneMatch, ...query } = params ?? {};
+    return this._client.get(path`/v1/agents/${agentID}`, {
+      query,
+      ...options,
+      headers: buildHeaders([
+        { ...(ifNoneMatch != null ? { 'if-none-match': ifNoneMatch } : undefined) },
+        options?.headers,
+      ]),
+    });
   }
 
   /**
@@ -203,44 +166,6 @@ export class Agents extends APIResource {
    */
   delete(agentID: string, options?: RequestOptions): APIPromise<unknown> {
     return this._client.delete(path`/v1/agents/${agentID}`, options);
-  }
-
-  /**
-   * Export the serialized JSON representation of an agent, formatted with
-   * indentation.
-   */
-  exportFile(
-    agentID: string,
-    query: AgentExportFileParams | null | undefined = {},
-    options?: RequestOptions,
-  ): APIPromise<string> {
-    return this._client.get(path`/v1/agents/${agentID}/export`, { query, ...options });
-  }
-
-  /**
-   * Import a serialized agent file and recreate the agent(s) in the system. Returns
-   * the IDs of all imported agents.
-   */
-  importFile(params: AgentImportFileParams, options?: RequestOptions): APIPromise<AgentImportFileResponse> {
-    const { 'x-override-embedding-model': xOverrideEmbeddingModel, ...body } = params;
-    return this._client.post(
-      '/v1/agents/import',
-      multipartFormRequestOptions(
-        {
-          body,
-          ...options,
-          headers: buildHeaders([
-            {
-              ...(xOverrideEmbeddingModel != null ?
-                { 'x-override-embedding-model': xOverrideEmbeddingModel }
-              : undefined),
-            },
-            options?.headers,
-          ]),
-        },
-        this._client,
-      ),
-    );
   }
 
   /**
@@ -358,9 +283,10 @@ export interface AgentState {
   sources: Array<AgentState.Source>;
 
   /**
-   * The system prompt used by the agent.
+   * Base system prompt override. Null inherits the code-owned default; an explicit
+   * string, including an empty string, overrides it.
    */
-  system: string;
+  system: string | null;
 
   /**
    * The tags associated with the agent.
@@ -502,12 +428,14 @@ export interface AgentState {
     | OpenAIModelSettings
     | AgentState.SgLangModelSettings
     | AnthropicModelSettings
+    | AgentState.MiniMaxModelSettings
     | GoogleAIModelSettings
     | GoogleVertexModelSettings
     | AzureModelSettings
     | XaiModelSettings
     | AgentState.MoonshotModelSettings
     | AgentState.ZaiModelSettings
+    | AgentState.ZaiCodingModelSettings
     | AgentState.MoonshotCodingModelSettings
     | GroqModelSettings
     | DeepseekModelSettings
@@ -611,11 +539,6 @@ export namespace AgentState {
      * Special blocks representing the agent's in-context memory of an attached file
      */
     file_blocks?: Array<Memory.FileBlock>;
-
-    /**
-     * Whether this agent uses git-backed memory with structured labels.
-     */
-    git_enabled?: boolean;
 
     /**
      * Deprecated. Ignored for performance.
@@ -802,7 +725,7 @@ export namespace AgentState {
     /**
      * The vector database provider used for this source's passages
      */
-    vector_db_provider?: ResourcesArchivesAPI.VectorDBProvider;
+    vector_db_provider?: 'native' | 'tpuf' | 'pinecone';
   }
 
   /**
@@ -818,10 +741,17 @@ export namespace AgentState {
      */
     clip_chars?: number | null;
 
+    keep_recent_tokens?: number;
+
     /**
      * The type of summarization technique use.
      */
-    mode?: 'all' | 'sliding_window' | 'self_compact_all' | 'self_compact_sliding_window';
+    mode?:
+      | 'all'
+      | 'sliding_window'
+      | 'self_compact_all'
+      | 'self_compact_sliding_window'
+      | 'self_compact_sliding_window_fixed_tail';
 
     /**
      * Model handle to use for sliding_window/all summarization (format:
@@ -836,12 +766,14 @@ export namespace AgentState {
       | AgentsAPI.OpenAIModelSettings
       | CompactionSettings.SgLangModelSettings
       | AgentsAPI.AnthropicModelSettings
+      | CompactionSettings.MiniMaxModelSettings
       | AgentsAPI.GoogleAIModelSettings
       | AgentsAPI.GoogleVertexModelSettings
       | AgentsAPI.AzureModelSettings
       | AgentsAPI.XaiModelSettings
       | CompactionSettings.MoonshotModelSettings
       | CompactionSettings.ZaiModelSettings
+      | CompactionSettings.ZaiCodingModelSettings
       | CompactionSettings.MoonshotCodingModelSettings
       | AgentsAPI.GroqModelSettings
       | AgentsAPI.DeepseekModelSettings
@@ -864,8 +796,9 @@ export namespace AgentState {
     prompt_acknowledgement?: boolean;
 
     /**
-     * The percentage of the context window to keep post-summarization (only used in
-     * sliding window modes).
+     * The initial fraction of messages to summarize (only used in sliding window
+     * modes). Higher values summarize more aggressively; the fraction can increase in
+     * 10% steps to fit the token budget.
      */
     sliding_window_percentage?: number;
   }
@@ -928,9 +861,84 @@ export namespace AgentState {
        */
       export interface Reasoning {
         /**
-         * The reasoning effort to use when generating text reasoning models
+         * The reasoning effort to use when generating text reasoning models. Supported
+         * values depend on the model and provider.
          */
-        reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
+        reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+      }
+    }
+
+    /**
+     * MiniMax model configuration (Anthropic-compatible).
+     */
+    export interface MiniMaxModelSettings {
+      /**
+       * Effort level for supported Anthropic models (controls token spending). 'xhigh'
+       * and 'max' are available on Opus 4.6+. Not setting this gives similar performance
+       * to 'high'.
+       */
+      effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null;
+
+      /**
+       * The maximum number of tokens the model can generate.
+       */
+      max_output_tokens?: number;
+
+      /**
+       * Whether to enable parallel tool calling.
+       */
+      parallel_tool_calls?: boolean;
+
+      /**
+       * The type of the provider.
+       */
+      provider_type?: 'minimax';
+
+      /**
+       * The response format for the model.
+       */
+      response_format?:
+        | AgentsAPI.TextResponseFormat
+        | AgentsAPI.JsonSchemaResponseFormat
+        | AgentsAPI.JsonObjectResponseFormat
+        | null;
+
+      /**
+       * Enable strict mode for tool calling. When true, tool outputs are guaranteed to
+       * match JSON schemas.
+       */
+      strict?: boolean;
+
+      /**
+       * The temperature of the model.
+       */
+      temperature?: number;
+
+      /**
+       * The thinking configuration for the model.
+       */
+      thinking?: MiniMaxModelSettings.Thinking;
+
+      /**
+       * Soft control for how verbose model output should be, used for GPT-5 models.
+       */
+      verbosity?: 'low' | 'medium' | 'high' | null;
+    }
+
+    export namespace MiniMaxModelSettings {
+      /**
+       * The thinking configuration for the model.
+       */
+      export interface Thinking {
+        /**
+         * The maximum number of tokens the model can use for extended thinking.
+         */
+        budget_tokens?: number;
+
+        /**
+         * The type of thinking to use.
+         */
+        type?: 'enabled' | 'disabled';
       }
     }
 
@@ -994,6 +1002,11 @@ export namespace AgentState {
       provider_type?: 'zai';
 
       /**
+       * The reasoning effort for Z.ai models that support explicit effort control.
+       */
+      reasoning_effort?: 'low' | 'high' | 'max' | null;
+
+      /**
        * The response format for the model.
        */
       response_format?:
@@ -1014,6 +1027,67 @@ export namespace AgentState {
     }
 
     export namespace ZaiModelSettings {
+      /**
+       * The thinking configuration for GLM-4.5+ models.
+       */
+      export interface Thinking {
+        /**
+         * If False, preserved thinking is used (recommended for agents).
+         */
+        clear_thinking?: boolean;
+
+        /**
+         * Whether thinking is enabled or disabled.
+         */
+        type?: 'enabled' | 'disabled';
+      }
+    }
+
+    /**
+     * Z.ai coding model configuration (OpenAI-compatible, zai_coding provider).
+     */
+    export interface ZaiCodingModelSettings {
+      /**
+       * The maximum number of tokens the model can generate.
+       */
+      max_output_tokens?: number;
+
+      /**
+       * Whether to enable parallel tool calling.
+       */
+      parallel_tool_calls?: boolean;
+
+      /**
+       * The type of the provider.
+       */
+      provider_type?: 'zai_coding';
+
+      /**
+       * The reasoning effort for Z.ai models that support explicit effort control.
+       */
+      reasoning_effort?: 'low' | 'high' | 'max' | null;
+
+      /**
+       * The response format for the model.
+       */
+      response_format?:
+        | AgentsAPI.TextResponseFormat
+        | AgentsAPI.JsonSchemaResponseFormat
+        | AgentsAPI.JsonObjectResponseFormat
+        | null;
+
+      /**
+       * The temperature of the model.
+       */
+      temperature?: number;
+
+      /**
+       * The thinking configuration for GLM-4.5+ models.
+       */
+      thinking?: ZaiCodingModelSettings.Thinking;
+    }
+
+    export namespace ZaiCodingModelSettings {
       /**
        * The thinking configuration for GLM-4.5+ models.
        */
@@ -1149,6 +1223,11 @@ export namespace AgentState {
       provider_type?: 'openrouter';
 
       /**
+       * The reasoning configuration for the model.
+       */
+      reasoning?: OpenRouterModelSettings.Reasoning | null;
+
+      /**
        * The response format for the model.
        */
       response_format?:
@@ -1161,6 +1240,19 @@ export namespace AgentState {
        * The temperature of the model.
        */
       temperature?: number;
+    }
+
+    export namespace OpenRouterModelSettings {
+      /**
+       * The reasoning configuration for the model.
+       */
+      export interface Reasoning {
+        /**
+         * The reasoning effort to use when generating text reasoning models. Supported
+         * values depend on the model and provider.
+         */
+        reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+      }
     }
 
     /**
@@ -1191,6 +1283,11 @@ export namespace AgentState {
        * The temperature of the model.
        */
       temperature?: number;
+
+      /**
+       * Soft control for how verbose model output should be, used for GPT-5 models.
+       */
+      verbosity?: 'low' | 'medium' | 'high' | null;
     }
 
     export namespace ChatGptoAuthModelSettings {
@@ -1199,9 +1296,10 @@ export namespace AgentState {
        */
       export interface Reasoning {
         /**
-         * The reasoning effort level for GPT-5.x and o-series models.
+         * The reasoning effort level for GPT-5.x and o-series models. 'max' is supported
+         * only by GPT-5.6 models.
          */
-        reasoning_effort?: 'none' | 'low' | 'medium' | 'high' | 'xhigh';
+        reasoning_effort?: 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
       }
     }
   }
@@ -1398,9 +1496,84 @@ export namespace AgentState {
      */
     export interface Reasoning {
       /**
-       * The reasoning effort to use when generating text reasoning models
+       * The reasoning effort to use when generating text reasoning models. Supported
+       * values depend on the model and provider.
        */
-      reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
+      reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+    }
+  }
+
+  /**
+   * MiniMax model configuration (Anthropic-compatible).
+   */
+  export interface MiniMaxModelSettings {
+    /**
+     * Effort level for supported Anthropic models (controls token spending). 'xhigh'
+     * and 'max' are available on Opus 4.6+. Not setting this gives similar performance
+     * to 'high'.
+     */
+    effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null;
+
+    /**
+     * The maximum number of tokens the model can generate.
+     */
+    max_output_tokens?: number;
+
+    /**
+     * Whether to enable parallel tool calling.
+     */
+    parallel_tool_calls?: boolean;
+
+    /**
+     * The type of the provider.
+     */
+    provider_type?: 'minimax';
+
+    /**
+     * The response format for the model.
+     */
+    response_format?:
+      | AgentsAPI.TextResponseFormat
+      | AgentsAPI.JsonSchemaResponseFormat
+      | AgentsAPI.JsonObjectResponseFormat
+      | null;
+
+    /**
+     * Enable strict mode for tool calling. When true, tool outputs are guaranteed to
+     * match JSON schemas.
+     */
+    strict?: boolean;
+
+    /**
+     * The temperature of the model.
+     */
+    temperature?: number;
+
+    /**
+     * The thinking configuration for the model.
+     */
+    thinking?: MiniMaxModelSettings.Thinking;
+
+    /**
+     * Soft control for how verbose model output should be, used for GPT-5 models.
+     */
+    verbosity?: 'low' | 'medium' | 'high' | null;
+  }
+
+  export namespace MiniMaxModelSettings {
+    /**
+     * The thinking configuration for the model.
+     */
+    export interface Thinking {
+      /**
+       * The maximum number of tokens the model can use for extended thinking.
+       */
+      budget_tokens?: number;
+
+      /**
+       * The type of thinking to use.
+       */
+      type?: 'enabled' | 'disabled';
     }
   }
 
@@ -1464,6 +1637,11 @@ export namespace AgentState {
     provider_type?: 'zai';
 
     /**
+     * The reasoning effort for Z.ai models that support explicit effort control.
+     */
+    reasoning_effort?: 'low' | 'high' | 'max' | null;
+
+    /**
      * The response format for the model.
      */
     response_format?:
@@ -1484,6 +1662,67 @@ export namespace AgentState {
   }
 
   export namespace ZaiModelSettings {
+    /**
+     * The thinking configuration for GLM-4.5+ models.
+     */
+    export interface Thinking {
+      /**
+       * If False, preserved thinking is used (recommended for agents).
+       */
+      clear_thinking?: boolean;
+
+      /**
+       * Whether thinking is enabled or disabled.
+       */
+      type?: 'enabled' | 'disabled';
+    }
+  }
+
+  /**
+   * Z.ai coding model configuration (OpenAI-compatible, zai_coding provider).
+   */
+  export interface ZaiCodingModelSettings {
+    /**
+     * The maximum number of tokens the model can generate.
+     */
+    max_output_tokens?: number;
+
+    /**
+     * Whether to enable parallel tool calling.
+     */
+    parallel_tool_calls?: boolean;
+
+    /**
+     * The type of the provider.
+     */
+    provider_type?: 'zai_coding';
+
+    /**
+     * The reasoning effort for Z.ai models that support explicit effort control.
+     */
+    reasoning_effort?: 'low' | 'high' | 'max' | null;
+
+    /**
+     * The response format for the model.
+     */
+    response_format?:
+      | AgentsAPI.TextResponseFormat
+      | AgentsAPI.JsonSchemaResponseFormat
+      | AgentsAPI.JsonObjectResponseFormat
+      | null;
+
+    /**
+     * The temperature of the model.
+     */
+    temperature?: number;
+
+    /**
+     * The thinking configuration for GLM-4.5+ models.
+     */
+    thinking?: ZaiCodingModelSettings.Thinking;
+  }
+
+  export namespace ZaiCodingModelSettings {
     /**
      * The thinking configuration for GLM-4.5+ models.
      */
@@ -1619,6 +1858,11 @@ export namespace AgentState {
     provider_type?: 'openrouter';
 
     /**
+     * The reasoning configuration for the model.
+     */
+    reasoning?: OpenRouterModelSettings.Reasoning | null;
+
+    /**
      * The response format for the model.
      */
     response_format?:
@@ -1631,6 +1875,19 @@ export namespace AgentState {
      * The temperature of the model.
      */
     temperature?: number;
+  }
+
+  export namespace OpenRouterModelSettings {
+    /**
+     * The reasoning configuration for the model.
+     */
+    export interface Reasoning {
+      /**
+       * The reasoning effort to use when generating text reasoning models. Supported
+       * values depend on the model and provider.
+       */
+      reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+    }
   }
 
   /**
@@ -1661,6 +1918,11 @@ export namespace AgentState {
      * The temperature of the model.
      */
     temperature?: number;
+
+    /**
+     * Soft control for how verbose model output should be, used for GPT-5 models.
+     */
+    verbosity?: 'low' | 'medium' | 'high' | null;
   }
 
   export namespace ChatGptoAuthModelSettings {
@@ -1669,9 +1931,10 @@ export namespace AgentState {
      */
     export interface Reasoning {
       /**
-       * The reasoning effort level for GPT-5.x and o-series models.
+       * The reasoning effort level for GPT-5.x and o-series models. 'max' is supported
+       * only by GPT-5.6 models.
        */
-      reasoning_effort?: 'none' | 'low' | 'medium' | 'high' | 'xhigh';
+      reasoning_effort?: 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
     }
   }
 
@@ -2250,6 +2513,13 @@ export interface MessageCreate {
   role: 'user' | 'system' | 'assistant';
 
   /**
+   * Per-message author, independent of turn authorization and billing. Omit this
+   * object for legacy request attribution. Relaying other users requires a fully
+   * authorized service account.
+   */
+  attribution?: MessageCreate.Attribution;
+
+  /**
    * The id of the LLMBatchItem that this message is associated with
    */
   batch_item_id?: string | null;
@@ -2282,6 +2552,20 @@ export interface MessageCreate {
   type?: 'message' | null;
 }
 
+export namespace MessageCreate {
+  /**
+   * Per-message author, independent of turn authorization and billing. Omit this
+   * object for legacy request attribution. Relaying other users requires a fully
+   * authorized service account.
+   */
+  export interface Attribution {
+    /**
+     * Cloud user ID of the author. Omit to use the authenticated credential author.
+     */
+    acting_user_id?: string;
+  }
+}
+
 export interface OpenAIModelSettings {
   /**
    * The maximum number of tokens the model can generate.
@@ -2299,9 +2583,9 @@ export interface OpenAIModelSettings {
   provider_type?: 'openai';
 
   /**
-   * The reasoning configuration for the model.
+   * The reasoning configuration for the model. Null uses the provider default.
    */
-  reasoning?: OpenAIModelSettings.Reasoning;
+  reasoning?: OpenAIModelSettings.Reasoning | null;
 
   /**
    * The response format for the model.
@@ -2322,13 +2606,14 @@ export interface OpenAIModelSettings {
 
 export namespace OpenAIModelSettings {
   /**
-   * The reasoning configuration for the model.
+   * The reasoning configuration for the model. Null uses the provider default.
    */
   export interface Reasoning {
     /**
-     * The reasoning effort to use when generating text reasoning models
+     * The reasoning effort to use when generating text reasoning models. Supported
+     * values depend on the model and provider.
      */
-    reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
+    reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
   }
 }
 
@@ -2480,19 +2765,36 @@ export interface XaiModelSettings {
   temperature?: number;
 }
 
-export type AgentDeleteResponse = unknown;
-
-export type AgentExportFileResponse = string;
-
 /**
- * Response model for imported agents
+ * Representation of an agent's state. This is the state of the agent at a given
+ * time, and is persisted in the DB backend. The state has all the information
+ * needed to recreate a persisted agent.
  */
-export interface AgentImportFileResponse {
-  /**
-   * List of IDs of the imported agents
-   */
-  agent_ids: Array<string>;
+export interface AgentRetrieveResponse extends AgentState {
+  variables?: Array<AgentRetrieveResponse.Variable>;
 }
+
+export namespace AgentRetrieveResponse {
+  export interface Variable {
+    key: string;
+
+    value: string;
+
+    created_by?: Variable.CreatedBy | null;
+
+    is_private?: boolean;
+  }
+
+  export namespace Variable {
+    export interface CreatedBy {
+      id: string;
+
+      name: string | null;
+    }
+  }
+}
+
+export type AgentDeleteResponse = unknown;
 
 export type AgentRecompileResponse = string;
 
@@ -2664,12 +2966,14 @@ export interface AgentCreateParams {
     | OpenAIModelSettings
     | AgentCreateParams.SgLangModelSettings
     | AnthropicModelSettings
+    | AgentCreateParams.MiniMaxModelSettings
     | GoogleAIModelSettings
     | GoogleVertexModelSettings
     | AzureModelSettings
     | XaiModelSettings
     | AgentCreateParams.MoonshotModelSettings
     | AgentCreateParams.ZaiModelSettings
+    | AgentCreateParams.ZaiCodingModelSettings
     | AgentCreateParams.MoonshotCodingModelSettings
     | GroqModelSettings
     | DeepseekModelSettings
@@ -2734,7 +3038,8 @@ export interface AgentCreateParams {
   source_ids?: Array<string> | null;
 
   /**
-   * The system prompt used by the agent.
+   * Base system prompt. Omit or set null to use the code-owned default. An explicit
+   * string, including an empty string, overrides the default.
    */
   system?: string | null;
 
@@ -2805,10 +3110,17 @@ export namespace AgentCreateParams {
      */
     clip_chars?: number | null;
 
+    keep_recent_tokens?: number;
+
     /**
      * The type of summarization technique use.
      */
-    mode?: 'all' | 'sliding_window' | 'self_compact_all' | 'self_compact_sliding_window';
+    mode?:
+      | 'all'
+      | 'sliding_window'
+      | 'self_compact_all'
+      | 'self_compact_sliding_window'
+      | 'self_compact_sliding_window_fixed_tail';
 
     /**
      * Model handle to use for sliding_window/all summarization (format:
@@ -2823,12 +3135,14 @@ export namespace AgentCreateParams {
       | AgentsAPI.OpenAIModelSettings
       | CompactionSettings.SgLangModelSettings
       | AgentsAPI.AnthropicModelSettings
+      | CompactionSettings.MiniMaxModelSettings
       | AgentsAPI.GoogleAIModelSettings
       | AgentsAPI.GoogleVertexModelSettings
       | AgentsAPI.AzureModelSettings
       | AgentsAPI.XaiModelSettings
       | CompactionSettings.MoonshotModelSettings
       | CompactionSettings.ZaiModelSettings
+      | CompactionSettings.ZaiCodingModelSettings
       | CompactionSettings.MoonshotCodingModelSettings
       | AgentsAPI.GroqModelSettings
       | AgentsAPI.DeepseekModelSettings
@@ -2851,8 +3165,9 @@ export namespace AgentCreateParams {
     prompt_acknowledgement?: boolean;
 
     /**
-     * The percentage of the context window to keep post-summarization (only used in
-     * sliding window modes).
+     * The initial fraction of messages to summarize (only used in sliding window
+     * modes). Higher values summarize more aggressively; the fraction can increase in
+     * 10% steps to fit the token budget.
      */
     sliding_window_percentage?: number;
   }
@@ -2915,9 +3230,84 @@ export namespace AgentCreateParams {
        */
       export interface Reasoning {
         /**
-         * The reasoning effort to use when generating text reasoning models
+         * The reasoning effort to use when generating text reasoning models. Supported
+         * values depend on the model and provider.
          */
-        reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
+        reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+      }
+    }
+
+    /**
+     * MiniMax model configuration (Anthropic-compatible).
+     */
+    export interface MiniMaxModelSettings {
+      /**
+       * Effort level for supported Anthropic models (controls token spending). 'xhigh'
+       * and 'max' are available on Opus 4.6+. Not setting this gives similar performance
+       * to 'high'.
+       */
+      effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null;
+
+      /**
+       * The maximum number of tokens the model can generate.
+       */
+      max_output_tokens?: number;
+
+      /**
+       * Whether to enable parallel tool calling.
+       */
+      parallel_tool_calls?: boolean;
+
+      /**
+       * The type of the provider.
+       */
+      provider_type?: 'minimax';
+
+      /**
+       * The response format for the model.
+       */
+      response_format?:
+        | AgentsAPI.TextResponseFormat
+        | AgentsAPI.JsonSchemaResponseFormat
+        | AgentsAPI.JsonObjectResponseFormat
+        | null;
+
+      /**
+       * Enable strict mode for tool calling. When true, tool outputs are guaranteed to
+       * match JSON schemas.
+       */
+      strict?: boolean;
+
+      /**
+       * The temperature of the model.
+       */
+      temperature?: number;
+
+      /**
+       * The thinking configuration for the model.
+       */
+      thinking?: MiniMaxModelSettings.Thinking;
+
+      /**
+       * Soft control for how verbose model output should be, used for GPT-5 models.
+       */
+      verbosity?: 'low' | 'medium' | 'high' | null;
+    }
+
+    export namespace MiniMaxModelSettings {
+      /**
+       * The thinking configuration for the model.
+       */
+      export interface Thinking {
+        /**
+         * The maximum number of tokens the model can use for extended thinking.
+         */
+        budget_tokens?: number;
+
+        /**
+         * The type of thinking to use.
+         */
+        type?: 'enabled' | 'disabled';
       }
     }
 
@@ -2981,6 +3371,11 @@ export namespace AgentCreateParams {
       provider_type?: 'zai';
 
       /**
+       * The reasoning effort for Z.ai models that support explicit effort control.
+       */
+      reasoning_effort?: 'low' | 'high' | 'max' | null;
+
+      /**
        * The response format for the model.
        */
       response_format?:
@@ -3001,6 +3396,67 @@ export namespace AgentCreateParams {
     }
 
     export namespace ZaiModelSettings {
+      /**
+       * The thinking configuration for GLM-4.5+ models.
+       */
+      export interface Thinking {
+        /**
+         * If False, preserved thinking is used (recommended for agents).
+         */
+        clear_thinking?: boolean;
+
+        /**
+         * Whether thinking is enabled or disabled.
+         */
+        type?: 'enabled' | 'disabled';
+      }
+    }
+
+    /**
+     * Z.ai coding model configuration (OpenAI-compatible, zai_coding provider).
+     */
+    export interface ZaiCodingModelSettings {
+      /**
+       * The maximum number of tokens the model can generate.
+       */
+      max_output_tokens?: number;
+
+      /**
+       * Whether to enable parallel tool calling.
+       */
+      parallel_tool_calls?: boolean;
+
+      /**
+       * The type of the provider.
+       */
+      provider_type?: 'zai_coding';
+
+      /**
+       * The reasoning effort for Z.ai models that support explicit effort control.
+       */
+      reasoning_effort?: 'low' | 'high' | 'max' | null;
+
+      /**
+       * The response format for the model.
+       */
+      response_format?:
+        | AgentsAPI.TextResponseFormat
+        | AgentsAPI.JsonSchemaResponseFormat
+        | AgentsAPI.JsonObjectResponseFormat
+        | null;
+
+      /**
+       * The temperature of the model.
+       */
+      temperature?: number;
+
+      /**
+       * The thinking configuration for GLM-4.5+ models.
+       */
+      thinking?: ZaiCodingModelSettings.Thinking;
+    }
+
+    export namespace ZaiCodingModelSettings {
       /**
        * The thinking configuration for GLM-4.5+ models.
        */
@@ -3136,6 +3592,11 @@ export namespace AgentCreateParams {
       provider_type?: 'openrouter';
 
       /**
+       * The reasoning configuration for the model.
+       */
+      reasoning?: OpenRouterModelSettings.Reasoning | null;
+
+      /**
        * The response format for the model.
        */
       response_format?:
@@ -3148,6 +3609,19 @@ export namespace AgentCreateParams {
        * The temperature of the model.
        */
       temperature?: number;
+    }
+
+    export namespace OpenRouterModelSettings {
+      /**
+       * The reasoning configuration for the model.
+       */
+      export interface Reasoning {
+        /**
+         * The reasoning effort to use when generating text reasoning models. Supported
+         * values depend on the model and provider.
+         */
+        reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+      }
     }
 
     /**
@@ -3178,6 +3652,11 @@ export namespace AgentCreateParams {
        * The temperature of the model.
        */
       temperature?: number;
+
+      /**
+       * Soft control for how verbose model output should be, used for GPT-5 models.
+       */
+      verbosity?: 'low' | 'medium' | 'high' | null;
     }
 
     export namespace ChatGptoAuthModelSettings {
@@ -3186,9 +3665,10 @@ export namespace AgentCreateParams {
        */
       export interface Reasoning {
         /**
-         * The reasoning effort level for GPT-5.x and o-series models.
+         * The reasoning effort level for GPT-5.x and o-series models. 'max' is supported
+         * only by GPT-5.6 models.
          */
-        reasoning_effort?: 'none' | 'low' | 'medium' | 'high' | 'xhigh';
+        reasoning_effort?: 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
       }
     }
   }
@@ -3250,9 +3730,84 @@ export namespace AgentCreateParams {
      */
     export interface Reasoning {
       /**
-       * The reasoning effort to use when generating text reasoning models
+       * The reasoning effort to use when generating text reasoning models. Supported
+       * values depend on the model and provider.
        */
-      reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
+      reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+    }
+  }
+
+  /**
+   * MiniMax model configuration (Anthropic-compatible).
+   */
+  export interface MiniMaxModelSettings {
+    /**
+     * Effort level for supported Anthropic models (controls token spending). 'xhigh'
+     * and 'max' are available on Opus 4.6+. Not setting this gives similar performance
+     * to 'high'.
+     */
+    effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null;
+
+    /**
+     * The maximum number of tokens the model can generate.
+     */
+    max_output_tokens?: number;
+
+    /**
+     * Whether to enable parallel tool calling.
+     */
+    parallel_tool_calls?: boolean;
+
+    /**
+     * The type of the provider.
+     */
+    provider_type?: 'minimax';
+
+    /**
+     * The response format for the model.
+     */
+    response_format?:
+      | AgentsAPI.TextResponseFormat
+      | AgentsAPI.JsonSchemaResponseFormat
+      | AgentsAPI.JsonObjectResponseFormat
+      | null;
+
+    /**
+     * Enable strict mode for tool calling. When true, tool outputs are guaranteed to
+     * match JSON schemas.
+     */
+    strict?: boolean;
+
+    /**
+     * The temperature of the model.
+     */
+    temperature?: number;
+
+    /**
+     * The thinking configuration for the model.
+     */
+    thinking?: MiniMaxModelSettings.Thinking;
+
+    /**
+     * Soft control for how verbose model output should be, used for GPT-5 models.
+     */
+    verbosity?: 'low' | 'medium' | 'high' | null;
+  }
+
+  export namespace MiniMaxModelSettings {
+    /**
+     * The thinking configuration for the model.
+     */
+    export interface Thinking {
+      /**
+       * The maximum number of tokens the model can use for extended thinking.
+       */
+      budget_tokens?: number;
+
+      /**
+       * The type of thinking to use.
+       */
+      type?: 'enabled' | 'disabled';
     }
   }
 
@@ -3316,6 +3871,11 @@ export namespace AgentCreateParams {
     provider_type?: 'zai';
 
     /**
+     * The reasoning effort for Z.ai models that support explicit effort control.
+     */
+    reasoning_effort?: 'low' | 'high' | 'max' | null;
+
+    /**
      * The response format for the model.
      */
     response_format?:
@@ -3336,6 +3896,67 @@ export namespace AgentCreateParams {
   }
 
   export namespace ZaiModelSettings {
+    /**
+     * The thinking configuration for GLM-4.5+ models.
+     */
+    export interface Thinking {
+      /**
+       * If False, preserved thinking is used (recommended for agents).
+       */
+      clear_thinking?: boolean;
+
+      /**
+       * Whether thinking is enabled or disabled.
+       */
+      type?: 'enabled' | 'disabled';
+    }
+  }
+
+  /**
+   * Z.ai coding model configuration (OpenAI-compatible, zai_coding provider).
+   */
+  export interface ZaiCodingModelSettings {
+    /**
+     * The maximum number of tokens the model can generate.
+     */
+    max_output_tokens?: number;
+
+    /**
+     * Whether to enable parallel tool calling.
+     */
+    parallel_tool_calls?: boolean;
+
+    /**
+     * The type of the provider.
+     */
+    provider_type?: 'zai_coding';
+
+    /**
+     * The reasoning effort for Z.ai models that support explicit effort control.
+     */
+    reasoning_effort?: 'low' | 'high' | 'max' | null;
+
+    /**
+     * The response format for the model.
+     */
+    response_format?:
+      | AgentsAPI.TextResponseFormat
+      | AgentsAPI.JsonSchemaResponseFormat
+      | AgentsAPI.JsonObjectResponseFormat
+      | null;
+
+    /**
+     * The temperature of the model.
+     */
+    temperature?: number;
+
+    /**
+     * The thinking configuration for GLM-4.5+ models.
+     */
+    thinking?: ZaiCodingModelSettings.Thinking;
+  }
+
+  export namespace ZaiCodingModelSettings {
     /**
      * The thinking configuration for GLM-4.5+ models.
      */
@@ -3471,6 +4092,11 @@ export namespace AgentCreateParams {
     provider_type?: 'openrouter';
 
     /**
+     * The reasoning configuration for the model.
+     */
+    reasoning?: OpenRouterModelSettings.Reasoning | null;
+
+    /**
      * The response format for the model.
      */
     response_format?:
@@ -3483,6 +4109,19 @@ export namespace AgentCreateParams {
      * The temperature of the model.
      */
     temperature?: number;
+  }
+
+  export namespace OpenRouterModelSettings {
+    /**
+     * The reasoning configuration for the model.
+     */
+    export interface Reasoning {
+      /**
+       * The reasoning effort to use when generating text reasoning models. Supported
+       * values depend on the model and provider.
+       */
+      reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+    }
   }
 
   /**
@@ -3513,6 +4152,11 @@ export namespace AgentCreateParams {
      * The temperature of the model.
      */
     temperature?: number;
+
+    /**
+     * Soft control for how verbose model output should be, used for GPT-5 models.
+     */
+    verbosity?: 'low' | 'medium' | 'high' | null;
   }
 
   export namespace ChatGptoAuthModelSettings {
@@ -3521,17 +4165,18 @@ export namespace AgentCreateParams {
      */
     export interface Reasoning {
       /**
-       * The reasoning effort level for GPT-5.x and o-series models.
+       * The reasoning effort level for GPT-5.x and o-series models. 'max' is supported
+       * only by GPT-5.6 models.
        */
-      reasoning_effort?: 'none' | 'low' | 'medium' | 'high' | 'xhigh';
+      reasoning_effort?: 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
     }
   }
 }
 
 export interface AgentRetrieveParams {
   /**
-   * Specify which relational fields to include in the response. No relationships are
-   * included by default.
+   * Query param: Specify which relational fields to include in the response. No
+   * relationships are included by default.
    */
   include?: Array<
     | 'agent.blocks'
@@ -3542,15 +4187,22 @@ export interface AgentRetrieveParams {
     | 'agent.sources'
     | 'agent.tags'
     | 'agent.tools'
+    | 'agent.variables'
   > | null;
 
   /**
-   * @deprecated Specify which relational fields (e.g., 'tools', 'sources', 'memory')
-   * to include in the response. If not provided, all relationships are loaded by
-   * default. Using this can optimize performance by reducing unnecessary joins.This
-   * is a legacy parameter, and no longer supported after 1.0.0 SDK versions.
+   * @deprecated Query param: Specify which relational fields (e.g., 'tools',
+   * 'sources', 'memory') to include in the response. If not provided, all
+   * relationships are loaded by default. Using this can optimize performance by
+   * reducing unnecessary joins.This is a legacy parameter, and no longer supported
+   * after 1.0.0 SDK versions.
    */
   include_relationships?: Array<string> | null;
+
+  /**
+   * Header param
+   */
+  'if-none-match'?: string;
 }
 
 export interface AgentUpdateParams {
@@ -3678,12 +4330,14 @@ export interface AgentUpdateParams {
     | OpenAIModelSettings
     | AgentUpdateParams.SgLangModelSettings
     | AnthropicModelSettings
+    | AgentUpdateParams.MiniMaxModelSettings
     | GoogleAIModelSettings
     | GoogleVertexModelSettings
     | AzureModelSettings
     | XaiModelSettings
     | AgentUpdateParams.MoonshotModelSettings
     | AgentUpdateParams.ZaiModelSettings
+    | AgentUpdateParams.ZaiCodingModelSettings
     | AgentUpdateParams.MoonshotCodingModelSettings
     | GroqModelSettings
     | DeepseekModelSettings
@@ -3740,7 +4394,9 @@ export interface AgentUpdateParams {
   source_ids?: Array<string> | null;
 
   /**
-   * The system prompt used by the agent.
+   * Base system prompt. Set null to restore the code-owned default. An explicit
+   * string, including an empty string, overrides the default. Omit to leave
+   * unchanged.
    */
   system?: string | null;
 
@@ -3799,10 +4455,17 @@ export namespace AgentUpdateParams {
      */
     clip_chars?: number | null;
 
+    keep_recent_tokens?: number;
+
     /**
      * The type of summarization technique use.
      */
-    mode?: 'all' | 'sliding_window' | 'self_compact_all' | 'self_compact_sliding_window';
+    mode?:
+      | 'all'
+      | 'sliding_window'
+      | 'self_compact_all'
+      | 'self_compact_sliding_window'
+      | 'self_compact_sliding_window_fixed_tail';
 
     /**
      * Model handle to use for sliding_window/all summarization (format:
@@ -3817,12 +4480,14 @@ export namespace AgentUpdateParams {
       | AgentsAPI.OpenAIModelSettings
       | CompactionSettings.SgLangModelSettings
       | AgentsAPI.AnthropicModelSettings
+      | CompactionSettings.MiniMaxModelSettings
       | AgentsAPI.GoogleAIModelSettings
       | AgentsAPI.GoogleVertexModelSettings
       | AgentsAPI.AzureModelSettings
       | AgentsAPI.XaiModelSettings
       | CompactionSettings.MoonshotModelSettings
       | CompactionSettings.ZaiModelSettings
+      | CompactionSettings.ZaiCodingModelSettings
       | CompactionSettings.MoonshotCodingModelSettings
       | AgentsAPI.GroqModelSettings
       | AgentsAPI.DeepseekModelSettings
@@ -3845,8 +4510,9 @@ export namespace AgentUpdateParams {
     prompt_acknowledgement?: boolean;
 
     /**
-     * The percentage of the context window to keep post-summarization (only used in
-     * sliding window modes).
+     * The initial fraction of messages to summarize (only used in sliding window
+     * modes). Higher values summarize more aggressively; the fraction can increase in
+     * 10% steps to fit the token budget.
      */
     sliding_window_percentage?: number;
   }
@@ -3909,9 +4575,84 @@ export namespace AgentUpdateParams {
        */
       export interface Reasoning {
         /**
-         * The reasoning effort to use when generating text reasoning models
+         * The reasoning effort to use when generating text reasoning models. Supported
+         * values depend on the model and provider.
          */
-        reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
+        reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+      }
+    }
+
+    /**
+     * MiniMax model configuration (Anthropic-compatible).
+     */
+    export interface MiniMaxModelSettings {
+      /**
+       * Effort level for supported Anthropic models (controls token spending). 'xhigh'
+       * and 'max' are available on Opus 4.6+. Not setting this gives similar performance
+       * to 'high'.
+       */
+      effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null;
+
+      /**
+       * The maximum number of tokens the model can generate.
+       */
+      max_output_tokens?: number;
+
+      /**
+       * Whether to enable parallel tool calling.
+       */
+      parallel_tool_calls?: boolean;
+
+      /**
+       * The type of the provider.
+       */
+      provider_type?: 'minimax';
+
+      /**
+       * The response format for the model.
+       */
+      response_format?:
+        | AgentsAPI.TextResponseFormat
+        | AgentsAPI.JsonSchemaResponseFormat
+        | AgentsAPI.JsonObjectResponseFormat
+        | null;
+
+      /**
+       * Enable strict mode for tool calling. When true, tool outputs are guaranteed to
+       * match JSON schemas.
+       */
+      strict?: boolean;
+
+      /**
+       * The temperature of the model.
+       */
+      temperature?: number;
+
+      /**
+       * The thinking configuration for the model.
+       */
+      thinking?: MiniMaxModelSettings.Thinking;
+
+      /**
+       * Soft control for how verbose model output should be, used for GPT-5 models.
+       */
+      verbosity?: 'low' | 'medium' | 'high' | null;
+    }
+
+    export namespace MiniMaxModelSettings {
+      /**
+       * The thinking configuration for the model.
+       */
+      export interface Thinking {
+        /**
+         * The maximum number of tokens the model can use for extended thinking.
+         */
+        budget_tokens?: number;
+
+        /**
+         * The type of thinking to use.
+         */
+        type?: 'enabled' | 'disabled';
       }
     }
 
@@ -3975,6 +4716,11 @@ export namespace AgentUpdateParams {
       provider_type?: 'zai';
 
       /**
+       * The reasoning effort for Z.ai models that support explicit effort control.
+       */
+      reasoning_effort?: 'low' | 'high' | 'max' | null;
+
+      /**
        * The response format for the model.
        */
       response_format?:
@@ -3995,6 +4741,67 @@ export namespace AgentUpdateParams {
     }
 
     export namespace ZaiModelSettings {
+      /**
+       * The thinking configuration for GLM-4.5+ models.
+       */
+      export interface Thinking {
+        /**
+         * If False, preserved thinking is used (recommended for agents).
+         */
+        clear_thinking?: boolean;
+
+        /**
+         * Whether thinking is enabled or disabled.
+         */
+        type?: 'enabled' | 'disabled';
+      }
+    }
+
+    /**
+     * Z.ai coding model configuration (OpenAI-compatible, zai_coding provider).
+     */
+    export interface ZaiCodingModelSettings {
+      /**
+       * The maximum number of tokens the model can generate.
+       */
+      max_output_tokens?: number;
+
+      /**
+       * Whether to enable parallel tool calling.
+       */
+      parallel_tool_calls?: boolean;
+
+      /**
+       * The type of the provider.
+       */
+      provider_type?: 'zai_coding';
+
+      /**
+       * The reasoning effort for Z.ai models that support explicit effort control.
+       */
+      reasoning_effort?: 'low' | 'high' | 'max' | null;
+
+      /**
+       * The response format for the model.
+       */
+      response_format?:
+        | AgentsAPI.TextResponseFormat
+        | AgentsAPI.JsonSchemaResponseFormat
+        | AgentsAPI.JsonObjectResponseFormat
+        | null;
+
+      /**
+       * The temperature of the model.
+       */
+      temperature?: number;
+
+      /**
+       * The thinking configuration for GLM-4.5+ models.
+       */
+      thinking?: ZaiCodingModelSettings.Thinking;
+    }
+
+    export namespace ZaiCodingModelSettings {
       /**
        * The thinking configuration for GLM-4.5+ models.
        */
@@ -4130,6 +4937,11 @@ export namespace AgentUpdateParams {
       provider_type?: 'openrouter';
 
       /**
+       * The reasoning configuration for the model.
+       */
+      reasoning?: OpenRouterModelSettings.Reasoning | null;
+
+      /**
        * The response format for the model.
        */
       response_format?:
@@ -4142,6 +4954,19 @@ export namespace AgentUpdateParams {
        * The temperature of the model.
        */
       temperature?: number;
+    }
+
+    export namespace OpenRouterModelSettings {
+      /**
+       * The reasoning configuration for the model.
+       */
+      export interface Reasoning {
+        /**
+         * The reasoning effort to use when generating text reasoning models. Supported
+         * values depend on the model and provider.
+         */
+        reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+      }
     }
 
     /**
@@ -4172,6 +4997,11 @@ export namespace AgentUpdateParams {
        * The temperature of the model.
        */
       temperature?: number;
+
+      /**
+       * Soft control for how verbose model output should be, used for GPT-5 models.
+       */
+      verbosity?: 'low' | 'medium' | 'high' | null;
     }
 
     export namespace ChatGptoAuthModelSettings {
@@ -4180,9 +5010,10 @@ export namespace AgentUpdateParams {
        */
       export interface Reasoning {
         /**
-         * The reasoning effort level for GPT-5.x and o-series models.
+         * The reasoning effort level for GPT-5.x and o-series models. 'max' is supported
+         * only by GPT-5.6 models.
          */
-        reasoning_effort?: 'none' | 'low' | 'medium' | 'high' | 'xhigh';
+        reasoning_effort?: 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
       }
     }
   }
@@ -4244,9 +5075,84 @@ export namespace AgentUpdateParams {
      */
     export interface Reasoning {
       /**
-       * The reasoning effort to use when generating text reasoning models
+       * The reasoning effort to use when generating text reasoning models. Supported
+       * values depend on the model and provider.
        */
-      reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
+      reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+    }
+  }
+
+  /**
+   * MiniMax model configuration (Anthropic-compatible).
+   */
+  export interface MiniMaxModelSettings {
+    /**
+     * Effort level for supported Anthropic models (controls token spending). 'xhigh'
+     * and 'max' are available on Opus 4.6+. Not setting this gives similar performance
+     * to 'high'.
+     */
+    effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null;
+
+    /**
+     * The maximum number of tokens the model can generate.
+     */
+    max_output_tokens?: number;
+
+    /**
+     * Whether to enable parallel tool calling.
+     */
+    parallel_tool_calls?: boolean;
+
+    /**
+     * The type of the provider.
+     */
+    provider_type?: 'minimax';
+
+    /**
+     * The response format for the model.
+     */
+    response_format?:
+      | AgentsAPI.TextResponseFormat
+      | AgentsAPI.JsonSchemaResponseFormat
+      | AgentsAPI.JsonObjectResponseFormat
+      | null;
+
+    /**
+     * Enable strict mode for tool calling. When true, tool outputs are guaranteed to
+     * match JSON schemas.
+     */
+    strict?: boolean;
+
+    /**
+     * The temperature of the model.
+     */
+    temperature?: number;
+
+    /**
+     * The thinking configuration for the model.
+     */
+    thinking?: MiniMaxModelSettings.Thinking;
+
+    /**
+     * Soft control for how verbose model output should be, used for GPT-5 models.
+     */
+    verbosity?: 'low' | 'medium' | 'high' | null;
+  }
+
+  export namespace MiniMaxModelSettings {
+    /**
+     * The thinking configuration for the model.
+     */
+    export interface Thinking {
+      /**
+       * The maximum number of tokens the model can use for extended thinking.
+       */
+      budget_tokens?: number;
+
+      /**
+       * The type of thinking to use.
+       */
+      type?: 'enabled' | 'disabled';
     }
   }
 
@@ -4310,6 +5216,11 @@ export namespace AgentUpdateParams {
     provider_type?: 'zai';
 
     /**
+     * The reasoning effort for Z.ai models that support explicit effort control.
+     */
+    reasoning_effort?: 'low' | 'high' | 'max' | null;
+
+    /**
      * The response format for the model.
      */
     response_format?:
@@ -4330,6 +5241,67 @@ export namespace AgentUpdateParams {
   }
 
   export namespace ZaiModelSettings {
+    /**
+     * The thinking configuration for GLM-4.5+ models.
+     */
+    export interface Thinking {
+      /**
+       * If False, preserved thinking is used (recommended for agents).
+       */
+      clear_thinking?: boolean;
+
+      /**
+       * Whether thinking is enabled or disabled.
+       */
+      type?: 'enabled' | 'disabled';
+    }
+  }
+
+  /**
+   * Z.ai coding model configuration (OpenAI-compatible, zai_coding provider).
+   */
+  export interface ZaiCodingModelSettings {
+    /**
+     * The maximum number of tokens the model can generate.
+     */
+    max_output_tokens?: number;
+
+    /**
+     * Whether to enable parallel tool calling.
+     */
+    parallel_tool_calls?: boolean;
+
+    /**
+     * The type of the provider.
+     */
+    provider_type?: 'zai_coding';
+
+    /**
+     * The reasoning effort for Z.ai models that support explicit effort control.
+     */
+    reasoning_effort?: 'low' | 'high' | 'max' | null;
+
+    /**
+     * The response format for the model.
+     */
+    response_format?:
+      | AgentsAPI.TextResponseFormat
+      | AgentsAPI.JsonSchemaResponseFormat
+      | AgentsAPI.JsonObjectResponseFormat
+      | null;
+
+    /**
+     * The temperature of the model.
+     */
+    temperature?: number;
+
+    /**
+     * The thinking configuration for GLM-4.5+ models.
+     */
+    thinking?: ZaiCodingModelSettings.Thinking;
+  }
+
+  export namespace ZaiCodingModelSettings {
     /**
      * The thinking configuration for GLM-4.5+ models.
      */
@@ -4465,6 +5437,11 @@ export namespace AgentUpdateParams {
     provider_type?: 'openrouter';
 
     /**
+     * The reasoning configuration for the model.
+     */
+    reasoning?: OpenRouterModelSettings.Reasoning | null;
+
+    /**
      * The response format for the model.
      */
     response_format?:
@@ -4477,6 +5454,19 @@ export namespace AgentUpdateParams {
      * The temperature of the model.
      */
     temperature?: number;
+  }
+
+  export namespace OpenRouterModelSettings {
+    /**
+     * The reasoning configuration for the model.
+     */
+    export interface Reasoning {
+      /**
+       * The reasoning effort to use when generating text reasoning models. Supported
+       * values depend on the model and provider.
+       */
+      reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+    }
   }
 
   /**
@@ -4507,6 +5497,11 @@ export namespace AgentUpdateParams {
      * The temperature of the model.
      */
     temperature?: number;
+
+    /**
+     * Soft control for how verbose model output should be, used for GPT-5 models.
+     */
+    verbosity?: 'low' | 'medium' | 'high' | null;
   }
 
   export namespace ChatGptoAuthModelSettings {
@@ -4515,9 +5510,10 @@ export namespace AgentUpdateParams {
      */
     export interface Reasoning {
       /**
-       * The reasoning effort level for GPT-5.x and o-series models.
+       * The reasoning effort level for GPT-5.x and o-series models. 'max' is supported
+       * only by GPT-5.6 models.
        */
-      reasoning_effort?: 'none' | 'low' | 'medium' | 'high' | 'xhigh';
+      reasoning_effort?: 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
     }
   }
 }
@@ -4535,7 +5531,8 @@ export interface AgentListParams extends ArrayPageParams {
   base_template_id?: string | null;
 
   /**
-   * Filter agents by the user who created them.
+   * Filter agents by the user who created them. Use "@me" to filter to agents
+   * created by the requesting user.
    */
   created_by_id?: string | null;
 
@@ -4615,114 +5612,6 @@ export interface AgentListParams extends ArrayPageParams {
   template_id?: string | null;
 }
 
-export interface AgentExportFileParams {
-  /**
-   * Conversation ID to export. If provided, uses messages from this conversation
-   * instead of the agent's global message history.
-   */
-  conversation_id?: string | null;
-
-  /**
-   * @deprecated
-   */
-  max_steps?: number;
-
-  /**
-   * If True, excludes all messages from the export. Useful for sharing agent configs
-   * without conversation history.
-   */
-  scrub_messages?: boolean;
-
-  /**
-   * @deprecated If True, exports using the legacy single-agent 'v1' format with
-   * inline tools/blocks. If False, exports using the new multi-entity 'v2' format,
-   * with separate agents, tools, blocks, files, etc.
-   */
-  use_legacy_format?: boolean;
-}
-
-export interface AgentImportFileParams {
-  /**
-   * Body param
-   */
-  file: Uploadable;
-
-  /**
-   * @deprecated Body param: If set to True, appends "\_copy" to the end of the agent
-   * name.
-   */
-  append_copy_suffix?: boolean;
-
-  /**
-   * Body param: Embedding handle to override with.
-   */
-  embedding?: string | null;
-
-  /**
-   * @deprecated Body param: Environment variables as a JSON string to pass to the
-   * agent for tool execution. Use 'secrets' instead.
-   */
-  env_vars_json?: string | null;
-
-  /**
-   * Body param: Model handle to override the agent's default model. This allows the
-   * imported agent to use a different model while keeping other defaults (e.g.,
-   * context size) from the original configuration.
-   */
-  model?: string | null;
-
-  /**
-   * Body param: If provided, overrides the agent name with this value.
-   */
-  name?: string | null;
-
-  /**
-   * @deprecated Body param: Override import with specific embedding handle. Use
-   * 'embedding' instead.
-   */
-  override_embedding_handle?: string | null;
-
-  /**
-   * Body param: If set to True, existing tools can get their source code overwritten
-   * by the uploaded tool definitions. Note that Letta core tools can never be
-   * updated externally.
-   */
-  override_existing_tools?: boolean;
-
-  /**
-   * @deprecated Body param: Model handle to override the agent's default model. Use
-   * 'model' instead.
-   */
-  override_model_handle?: string | null;
-
-  /**
-   * @deprecated Body param: If provided, overrides the agent name with this value.
-   * Use 'name' instead.
-   */
-  override_name?: string | null;
-
-  /**
-   * @deprecated Body param: The project ID to associate the uploaded agent with.
-   * This is now passed via headers.
-   */
-  project_id?: string | null;
-
-  /**
-   * Body param: Secrets as a JSON string to pass to the agent for tool execution.
-   */
-  secrets?: string | null;
-
-  /**
-   * Body param: If set to True, strips all messages from the agent before importing.
-   */
-  strip_messages?: boolean;
-
-  /**
-   * Header param
-   */
-  'x-override-embedding-model'?: string;
-}
-
 export interface AgentRecompileParams {
   /**
    * If True, do not persist changes; still returns the compiled system prompt.
@@ -4740,11 +5629,7 @@ Agents.Messages = Messages;
 Agents.Schedule = Schedule;
 Agents.Blocks = Blocks;
 Agents.Tools = Tools;
-Agents.Folders = Folders;
-Agents.Files = Files;
-Agents.Archives = Archives;
 Agents.Passages = Passages;
-Agents.Identities = Identities;
 
 export declare namespace Agents {
   export {
@@ -4775,17 +5660,14 @@ export declare namespace Agents {
     type TextResponseFormat as TextResponseFormat,
     type TogetherModelSettings as TogetherModelSettings,
     type XaiModelSettings as XaiModelSettings,
+    type AgentRetrieveResponse as AgentRetrieveResponse,
     type AgentDeleteResponse as AgentDeleteResponse,
-    type AgentExportFileResponse as AgentExportFileResponse,
-    type AgentImportFileResponse as AgentImportFileResponse,
     type AgentRecompileResponse as AgentRecompileResponse,
     type AgentStatesArrayPage as AgentStatesArrayPage,
     type AgentCreateParams as AgentCreateParams,
     type AgentRetrieveParams as AgentRetrieveParams,
     type AgentUpdateParams as AgentUpdateParams,
     type AgentListParams as AgentListParams,
-    type AgentExportFileParams as AgentExportFileParams,
-    type AgentImportFileParams as AgentImportFileParams,
     type AgentRecompileParams as AgentRecompileParams,
   };
 
@@ -4838,7 +5720,6 @@ export declare namespace Agents {
     type MessageListParams as MessageListParams,
     type MessageCancelParams as MessageCancelParams,
     type MessageCompactParams as MessageCompactParams,
-    type MessageCreateAsyncParams as MessageCreateAsyncParams,
     type MessageResetParams as MessageResetParams,
     type MessageStreamParams as MessageStreamParams,
   };
@@ -4874,36 +5755,6 @@ export declare namespace Agents {
     type ToolAttachParams as ToolAttachParams,
     type ToolDetachParams as ToolDetachParams,
     type ToolRunParams as ToolRunParams,
-    type ToolUpdateApprovalParams as ToolUpdateApprovalParams,
-  };
-
-  export {
-    Folders as Folders,
-    type FolderListResponse as FolderListResponse,
-    type FolderListResponsesArrayPage as FolderListResponsesArrayPage,
-    type FolderListParams as FolderListParams,
-    type FolderAttachParams as FolderAttachParams,
-    type FolderDetachParams as FolderDetachParams,
-  };
-
-  export {
-    Files as Files,
-    type FileListResponse as FileListResponse,
-    type FileCloseResponse as FileCloseResponse,
-    type FileCloseAllResponse as FileCloseAllResponse,
-    type FileOpenResponse as FileOpenResponse,
-    type FileListResponsesNextFilesPage as FileListResponsesNextFilesPage,
-    type FileListParams as FileListParams,
-    type FileCloseParams as FileCloseParams,
-    type FileOpenParams as FileOpenParams,
-  };
-
-  export {
-    Archives as Archives,
-    type ArchiveAttachResponse as ArchiveAttachResponse,
-    type ArchiveDetachResponse as ArchiveDetachResponse,
-    type ArchiveAttachParams as ArchiveAttachParams,
-    type ArchiveDetachParams as ArchiveDetachParams,
   };
 
   export {
@@ -4911,18 +5762,8 @@ export declare namespace Agents {
     type PassageCreateResponse as PassageCreateResponse,
     type PassageListResponse as PassageListResponse,
     type PassageDeleteResponse as PassageDeleteResponse,
-    type PassageSearchResponse as PassageSearchResponse,
     type PassageCreateParams as PassageCreateParams,
     type PassageListParams as PassageListParams,
     type PassageDeleteParams as PassageDeleteParams,
-    type PassageSearchParams as PassageSearchParams,
-  };
-
-  export {
-    Identities as Identities,
-    type IdentityAttachResponse as IdentityAttachResponse,
-    type IdentityDetachResponse as IdentityDetachResponse,
-    type IdentityAttachParams as IdentityAttachParams,
-    type IdentityDetachParams as IdentityDetachParams,
   };
 }

@@ -81,30 +81,4 @@ describe('resource passages', () => {
       agent_id: 'agent-123e4567-e89b-42d3-8456-426614174000',
     });
   });
-
-  // Mock server tests are disabled
-  test.skip('search: only required params', async () => {
-    const responsePromise = client.agents.passages.search('agent-123e4567-e89b-42d3-8456-426614174000', {
-      query: 'query',
-    });
-    const rawResponse = await responsePromise.asResponse();
-    expect(rawResponse).toBeInstanceOf(Response);
-    const response = await responsePromise;
-    expect(response).not.toBeInstanceOf(Response);
-    const dataAndResponse = await responsePromise.withResponse();
-    expect(dataAndResponse.data).toBe(response);
-    expect(dataAndResponse.response).toBe(rawResponse);
-  });
-
-  // Mock server tests are disabled
-  test.skip('search: required and optional params', async () => {
-    const response = await client.agents.passages.search('agent-123e4567-e89b-42d3-8456-426614174000', {
-      query: 'query',
-      end_datetime: '2019-12-27T18:11:19.117Z',
-      start_datetime: '2019-12-27T18:11:19.117Z',
-      tag_match_mode: 'any',
-      tags: ['string', 'string'],
-      top_k: 0,
-    });
-  });
 });

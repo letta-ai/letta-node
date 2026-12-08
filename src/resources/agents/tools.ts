@@ -58,25 +58,6 @@ export class Tools extends APIResource {
     const { agent_id, ...body } = params;
     return this._client.post(path`/v1/agents/${agent_id}/tools/${toolName}/run`, { body, ...options });
   }
-
-  /**
-   * Modify the approval requirement for a tool attached to an agent.
-   *
-   * Accepts requires_approval via request body (preferred) or query parameter
-   * (deprecated).
-   */
-  updateApproval(
-    toolName: string,
-    params: ToolUpdateApprovalParams,
-    options?: RequestOptions,
-  ): APIPromise<AgentsAPI.AgentState | null> {
-    const { agent_id, query_requires_approval, ...body } = params;
-    return this._client.patch(path`/v1/agents/${agent_id}/tools/approval/${toolName}`, {
-      query: { requires_approval: query_requires_approval },
-      body,
-      ...options,
-    });
-  }
 }
 
 /**
@@ -151,23 +132,6 @@ export interface ToolRunParams {
   args?: { [key: string]: unknown };
 }
 
-export interface ToolUpdateApprovalParams {
-  /**
-   * Path param: The ID of the agent in the format 'agent-<uuid4>'
-   */
-  agent_id: string;
-
-  /**
-   * Body param: Whether the tool requires approval before execution
-   */
-  body_requires_approval: boolean;
-
-  /**
-   * @deprecated Query param: Whether the tool requires approval before execution
-   */
-  query_requires_approval?: boolean | null;
-}
-
 export declare namespace Tools {
   export {
     type ToolExecuteRequest as ToolExecuteRequest,
@@ -176,7 +140,6 @@ export declare namespace Tools {
     type ToolAttachParams as ToolAttachParams,
     type ToolDetachParams as ToolDetachParams,
     type ToolRunParams as ToolRunParams,
-    type ToolUpdateApprovalParams as ToolUpdateApprovalParams,
   };
 }
 
