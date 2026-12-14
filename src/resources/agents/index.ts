@@ -29,26 +29,16 @@ export {
   type TextResponseFormat,
   type TogetherModelSettings,
   type XaiModelSettings,
+  type AgentRetrieveResponse,
   type AgentDeleteResponse,
-  type AgentExportFileResponse,
-  type AgentImportFileResponse,
   type AgentRecompileResponse,
   type AgentCreateParams,
   type AgentRetrieveParams,
   type AgentUpdateParams,
   type AgentListParams,
-  type AgentExportFileParams,
-  type AgentImportFileParams,
   type AgentRecompileParams,
   type AgentStatesArrayPage,
 } from './agents';
-export {
-  Archives,
-  type ArchiveAttachResponse,
-  type ArchiveDetachResponse,
-  type ArchiveAttachParams,
-  type ArchiveDetachParams,
-} from './archives';
 export {
   Blocks,
   type Block,
@@ -59,32 +49,6 @@ export {
   type BlockAttachParams,
   type BlockDetachParams,
 } from './blocks';
-export {
-  Files,
-  type FileListResponse,
-  type FileCloseResponse,
-  type FileCloseAllResponse,
-  type FileOpenResponse,
-  type FileListParams,
-  type FileCloseParams,
-  type FileOpenParams,
-  type FileListResponsesNextFilesPage,
-} from './files';
-export {
-  Folders,
-  type FolderListResponse,
-  type FolderListParams,
-  type FolderAttachParams,
-  type FolderDetachParams,
-  type FolderListResponsesArrayPage,
-} from './folders';
-export {
-  Identities,
-  type IdentityAttachResponse,
-  type IdentityDetachResponse,
-  type IdentityAttachParams,
-  type IdentityDetachParams,
-} from './identities';
 export {
   Messages,
   type ApprovalCreate,
@@ -133,7 +97,6 @@ export {
   type MessageListParams,
   type MessageCancelParams,
   type MessageCompactParams,
-  type MessageCreateAsyncParams,
   type MessageResetParams,
   type MessageStreamParams,
   type RunsArrayPage,
@@ -144,11 +107,9 @@ export {
   type PassageCreateResponse,
   type PassageListResponse,
   type PassageDeleteResponse,
-  type PassageSearchResponse,
   type PassageCreateParams,
   type PassageListParams,
   type PassageDeleteParams,
-  type PassageSearchParams,
 } from './passages';
 export {
   Schedule,
@@ -169,5 +130,4 @@ export {
   type ToolAttachParams,
   type ToolDetachParams,
   type ToolRunParams,
-  type ToolUpdateApprovalParams,
 } from './tools';

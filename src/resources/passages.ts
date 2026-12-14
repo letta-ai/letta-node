@@ -1,29 +1,9 @@
 // File generated from our OpenAPI spec by Stainless. See CONTRIBUTING.md for details.
 
 import { APIResource } from '../core/resource';
-import * as PassagesAPI from './passages';
 import * as ModelsAPI from './models/models';
-import { APIPromise } from '../core/api-promise';
-import { RequestOptions } from '../internal/request-options';
 
-export class Passages extends APIResource {
-  /**
-   * Search passages across the organization with optional agent and archive
-   * filtering. Returns passages with relevance scores.
-   *
-   * This endpoint supports semantic search through passages:
-   *
-   * - If neither agent_id nor archive_id is provided, searches ALL passages in the
-   *   organization
-   * - If agent_id is provided, searches passages across all archives attached to
-   *   that agent
-   * - If archive_id is provided, searches passages within that specific archive
-   * - If both are provided, agent_id takes precedence
-   */
-  search(body: PassageSearchParams, options?: RequestOptions): APIPromise<PassageSearchResponse> {
-    return this._client.post('/v1/passages/search', { body, ...options });
-  }
-}
+export class Passages extends APIResource {}
 
 /**
  * Representation of a passage, which is stored in archival memory.
@@ -106,77 +86,6 @@ export interface Passage {
   updated_at?: string | null;
 }
 
-export type PassageSearchResponse = Array<PassageSearchResponse.PassageSearchResponseItem>;
-
-export namespace PassageSearchResponse {
-  /**
-   * Result from a passage search operation with scoring details.
-   */
-  export interface PassageSearchResponseItem {
-    /**
-     * The passage object
-     */
-    passage: PassagesAPI.Passage;
-
-    /**
-     * Relevance score
-     */
-    score: number;
-
-    /**
-     * Additional metadata about the search result
-     */
-    metadata?: { [key: string]: unknown };
-  }
-}
-
-export interface PassageSearchParams {
-  /**
-   * Filter passages by agent ID
-   */
-  agent_id?: string | null;
-
-  /**
-   * Filter passages by archive ID
-   */
-  archive_id?: string | null;
-
-  /**
-   * Filter results to passages created before this datetime
-   */
-  end_date?: string | null;
-
-  /**
-   * Maximum number of results to return
-   */
-  limit?: number;
-
-  /**
-   * Text query for semantic search
-   */
-  query?: string | null;
-
-  /**
-   * Filter results to passages created after this datetime
-   */
-  start_date?: string | null;
-
-  /**
-   * How to match tags - 'any' to match passages with any of the tags, 'all' to match
-   * only passages with all tags
-   */
-  tag_match_mode?: 'any' | 'all';
-
-  /**
-   * Optional list of tags to filter search results
-   */
-  tags?: Array<string> | null;
-}
-
 export declare namespace Passages {
-  export {
-    type Passage as Passage,
-    type PassageSearchResponse as PassageSearchResponse,
-    type PassageSearchParams as PassageSearchParams,
-  };
+  export { type Passage as Passage };
 }

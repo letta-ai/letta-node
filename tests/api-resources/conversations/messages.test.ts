@@ -46,6 +46,7 @@ describe('resource messages', () => {
           include_err: true,
           include_return_message_types: ['system_message', 'user_message'],
           limit: 200,
+          message_type: 'user_message',
           order: 'asc',
           order_by: 'created_at',
         },
@@ -76,6 +77,7 @@ describe('resource messages', () => {
           agent_id: 'agent_id',
           compaction_settings: {
             clip_chars: 0,
+            keep_recent_tokens: 1,
             mode: 'all',
             model: 'model',
             model_settings: {
