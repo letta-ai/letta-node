@@ -21,4 +21,5 @@ echo "==> Running Are The Types Wrong?"
 node scripts/utils/attw-report.cjs
 
 echo "==> Running publint"
-./node_modules/.bin/publint dist
+# Yarn Classic omits the file list that publint expects from pack --json --dry-run.
+./node_modules/.bin/publint dist --pack npm
